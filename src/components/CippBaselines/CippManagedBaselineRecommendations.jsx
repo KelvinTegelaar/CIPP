@@ -187,7 +187,12 @@ export const CippManagedBaselineRecommendations = () => {
         </Alert>
       )}
       {tenant && (
-        <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction="row"
+          spacing={2}
+          useFlexGap
+          sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+        >
           <Button
             variant="contained"
             startIcon={<CippIcons.Search />}
@@ -196,26 +201,29 @@ export const CippManagedBaselineRecommendations = () => {
           >
             {running ? `Scanning ${tenant}...` : `Scan ${tenant}`}
           </Button>
+          {list.isSuccess && !scan && (
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              This tenant has not been scanned yet.
+            </Typography>
+          )}
+          {running && (
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              {scan.compared ?? 0} of {scan.total ?? 0} recommendations
+              compared.
+            </Typography>
+          )}
+          {scan?.status === 'Finished' && (
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              Last scan {finished}. {scan.newFindings ?? 0} new and{' '}
+              {scan.resolvedFindings ?? 0} resolved since the scan before.
+            </Typography>
+          )}
         </Stack>
       )}
       <CippApiResults apiObject={scanCall} />
       {listError && <Alert severity="error">{listError}</Alert>}
-      {tenant && list.isSuccess && !scan && (
-        <Alert severity="info">This tenant has not been scanned yet.</Alert>
-      )}
-      {running && (
-        <Alert severity="info">
-          {scan.compared ?? 0} of {scan.total ?? 0} recommendations compared.
-        </Alert>
-      )}
       {scan?.status === 'Failed' && (
         <Alert severity="error">{scan.error}</Alert>
-      )}
-      {scan?.status === 'Finished' && (
-        <Alert severity="info">
-          Last scan {finished}. {scan.newFindings ?? 0} new and{' '}
-          {scan.resolvedFindings ?? 0} resolved since the scan before.
-        </Alert>
       )}
       {scan?.status === 'Finished' && scan.compliant > 0 && (
         <Alert severity="success">
