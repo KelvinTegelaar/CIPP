@@ -88,6 +88,8 @@ describe('Managed Baselines tab - tables', () => {
   beforeEach(() => {
     router.query = {}
     router.isReady = true
+    router.pathname = '/tenant/baselines/managed'
+    router.replace = vi.fn(() => Promise.resolve())
     table = undefined
     api.get = route()
   })
@@ -118,11 +120,9 @@ describe('Managed Baselines tab - tables', () => {
     )
   })
 
-  it('switches to the custom requests and offers each action only when it applies', async () => {
-    const user = userEvent.setup()
+  it('shows the custom requests and offers each action only when it applies', () => {
+    router.query = { view: 'custom' }
     renderWithProviders(<Page />)
-
-    await user.click(screen.getByText('Custom Managed Baseline'))
 
     expect(table.title).toBe('Custom Managed Baselines')
     expect(table.data).toHaveLength(1)
@@ -167,10 +167,21 @@ describe('Managed Baselines tab - tables', () => {
     )
   })
 
-  it('shows the recommendations from the third card, without asking for the other lists', async () => {
+  it('puts the chosen card in the address, so each card can be linked to', async () => {
     renderWithProviders(<Page />)
 
-    await userEvent.click(screen.getByText('Recommendations'))
+    await userEvent.click(screen.getByText('Custom Managed Baseline'))
+
+    expect(router.replace).toHaveBeenCalledWith(
+      { pathname: '/tenant/baselines/managed', query: { view: 'custom' } },
+      undefined,
+      { shallow: true }
+    )
+  })
+
+  it('shows the recommendations from a link that asks for them, without asking for the other lists', () => {
+    router.query = { view: 'recommendations' }
+    renderWithProviders(<Page />)
 
     expect(screen.getByText('recommendations view')).toBeInTheDocument()
     expect(lastCall('/api/ListManagedBaselineTemplates').waiting).toBe(false)

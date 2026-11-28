@@ -103,6 +103,32 @@ describe('Managed baseline recommendations', () => {
     expect(screen.queryByRole('button', { name: /Scan/ })).toBeNull()
   })
 
+  it('says what the recommendations are based on and how new ones are reported', () => {
+    renderWithProviders(<CippManagedBaselineRecommendations />)
+
+    expect(
+      screen.getByText(/differs from what we recommend\s+right now/)
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Alert on new managed baseline recommendations/)
+    ).toBeInTheDocument()
+  })
+
+  it('points at the settings that already match, because they can still drift', () => {
+    listResult = scanned({ compliant: 12 })
+    renderWithProviders(<CippManagedBaselineRecommendations />)
+
+    expect(
+      screen.getByText(/12 recommended settings already match on this tenant/)
+    ).toBeInTheDocument()
+  })
+
+  it('says nothing about matching settings when there are none', () => {
+    renderWithProviders(<CippManagedBaselineRecommendations />)
+
+    expect(screen.queryByText(/already match on this tenant/)).toBeNull()
+  })
+
   it('shows the findings of the tenant selected at the top of the page', async () => {
     const user = userEvent.setup()
     renderWithProviders(<CippManagedBaselineRecommendations />)
@@ -123,7 +149,9 @@ describe('Managed baseline recommendations', () => {
     const user = userEvent.setup()
     renderWithProviders(<CippManagedBaselineRecommendations />)
 
-    await user.click(screen.getByRole('button', { name: 'Scan testdomain.com' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Scan testdomain.com' })
+    )
     expect(api.post.mutate).toHaveBeenLastCalledWith({
       url: '/api/ExecManagedBaselineRecommendation',
       data: { tenantFilter: 'testdomain.com', Action: 'Scan' },
@@ -140,7 +168,9 @@ describe('Managed baseline recommendations', () => {
     expect(
       screen.getByText('132 of 181 recommendations compared.')
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Scanning testdomain.com...' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Scanning testdomain.com...' })
+    ).toBeDisabled()
   })
 
   it('generates from every recommended row, from the ticked rows, or from one row', async () => {

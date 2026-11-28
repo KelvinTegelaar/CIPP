@@ -182,8 +182,8 @@ export const CippManagedBaselineRecommendations = () => {
         <Alert severity="info">
           Recommendations show where this tenant differs from what we recommend
           right now. CIPP scans a tenant again every week once it has been
-          scanned here. Add the alert "Alert on new managed baseline recommendations" in
-          Alert Configuration to hear about new ones.
+          scanned here. Add the alert "Alert on new managed baseline
+          recommendations" in Alert Configuration to hear about new ones.
         </Alert>
       )}
       {tenant && (
