@@ -272,6 +272,7 @@ const READ_ONLY_PROPERTIES = [
   'deviceSettingStateSummaries',
   'assignments',
   'templateReference',
+  'deployedAppCount',
 ]
 
 // The name and description are edited as template metadata at the top of the page, and the backend
@@ -431,7 +432,21 @@ export const buildIntunePropertyLeaves = (
     })
   }
 
-  walk(policy, [], 0, null, rootType)
+  // Captured app protection templates name their type only in the collection they were read from:
+  // "...#deviceAppManagement/iosManagedAppProtections/$entity".
+  const contextCollection = String(policy['@odata.context'] ?? '').match(
+    /#\w+\/(\w+)/
+  )?.[1]
+  const contextType =
+    contextCollection &&
+    `microsoft.graph.${contextCollection.replace(/ies$/, 'y').replace(/s$/, '')}`
+  walk(
+    policy,
+    [],
+    0,
+    null,
+    schema?.types?.[contextType] ? contextType : rootType
+  )
   return leaves
 }
 

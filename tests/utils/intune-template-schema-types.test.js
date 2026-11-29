@@ -227,3 +227,62 @@ describe('OMA-URI boolean settings', () => {
     expect(saved.omaSettings[0].value).toBe(true)
   })
 })
+
+// Captured app protection templates have no @odata.type, only the @odata.context of the collection
+// they were read from, so the editor typed them as the base managedAppPolicy and lost every choice.
+describe('app protection templates typed by @odata.context', () => {
+  const iosPolicy = {
+    '@odata.context':
+      'https://graph.microsoft.com/beta/$metadata#deviceAppManagement/iosManagedAppProtections(apps())/$entity',
+    displayName: 'iOS APP',
+    appActionIfIosDeviceModelNotAllowed: 'block',
+    deployedAppCount: 1,
+    appGroupType: 'selectedPublicApps',
+    apps: [
+      {
+        id: 'com.microsoft.office.outlook.ios',
+        version: '-1',
+        mobileAppIdentifier: {
+          '@odata.type': '#microsoft.graph.iosMobileAppIdentifier',
+          bundleId: 'com.microsoft.office.outlook',
+        },
+      },
+    ],
+  }
+
+  it('offers the platform type enums as choices', () => {
+    const leaves = leavesFor(iosPolicy, 'AppProtection')
+    expect(leafAt(leaves, 'appActionIfIosDeviceModelNotAllowed').kind).toBe(
+      'choice'
+    )
+    expect(leafAt(leaves, 'appGroupType').kind).toBe('choice')
+  })
+
+  it('keeps Intune counters and app ids out of the editor', () => {
+    const ids = leavesFor(iosPolicy, 'AppProtection').map(
+      (leaf) => leaf.definitionId
+    )
+    expect(ids).not.toContain('deployedAppCount')
+    expect(ids).not.toContain('apps.0.id')
+    expect(ids).toContain('apps.0.mobileAppIdentifier.bundleId')
+  })
+
+  it('saves the template unchanged', () => {
+    expect(save(iosPolicy, 'AppProtection')).toEqual(iosPolicy)
+  })
+
+  it('types a managed app configuration from its collection', () => {
+    const policy = {
+      '@odata.context':
+        'https://graph.microsoft.com/beta/$metadata#deviceAppManagement/targetedManagedAppConfigurations/$entity',
+      displayName: 'Outlook',
+      appGroupType: 'selectedPublicApps',
+      customSettings: [
+        { name: 'com.microsoft.outlook.Mail.FocusedInbox', value: 'false' },
+      ],
+    }
+    expect(
+      leafAt(leavesFor(policy, 'AppProtection'), 'appGroupType').kind
+    ).toBe('choice')
+  })
+})
