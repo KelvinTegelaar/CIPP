@@ -157,6 +157,38 @@ const Page = () => {
       relatedQueryKeys: [queryKey],
       multiPost: false,
     },
+    {
+      label: 'Hide tenant evidence',
+      type: 'POST',
+      url: '/api/ExecCyberInsuranceAttestation',
+      icon: (
+        <SvgIcon fontSize="small">
+          <CippIcons.EyeSlashIcon />
+        </SvgIcon>
+      ),
+      data: { Id: 'id', Evidence: '!Hide' },
+      confirmText:
+        'Hide what CIPP found in the tenant for question [number]: [question]? The report and the PDF will say the evidence was left out.',
+      condition: (row) => row.hasEvidence && !row.evidenceHidden,
+      relatedQueryKeys: [queryKey],
+      multiPost: false,
+    },
+    {
+      label: 'Show tenant evidence',
+      type: 'POST',
+      url: '/api/ExecCyberInsuranceAttestation',
+      icon: (
+        <SvgIcon fontSize="small">
+          <CippIcons.EyeIcon />
+        </SvgIcon>
+      ),
+      data: { Id: 'id', Evidence: '!Show' },
+      confirmText:
+        'Show what CIPP found in the tenant for question [number]: [question] again?',
+      condition: (row) => row.evidenceHidden,
+      relatedQueryKeys: [queryKey],
+      multiPost: false,
+    },
   ]
 
   const questionDetailOffCanvas = {
@@ -279,7 +311,7 @@ const Page = () => {
             </Grid>
             <Grid size={{ md: 12, xs: 12 }}>
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                This report has been made available to you by{' '}
+                Version 0.1. This report has been made available to you by{' '}
                 <Link
                   href="https://www.beltexins.com/"
                   target="_blank"
@@ -306,6 +338,7 @@ const Page = () => {
                   'question',
                   'coverage',
                   'answer',
+                  'notes',
                   'attestedBy',
                 ]}
               />
