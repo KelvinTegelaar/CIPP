@@ -5,7 +5,7 @@ import { usePermissions } from '../../hooks/use-permissions'
 import { tenantScope } from '../../utils/tenant-selection'
 
 // Custom-component action dialog: lists a site's recycle bin (first + second stage) and
-// restores selected items via ExecRestoreRecycleBinItems.
+// restores or permanently deletes selected items.
 export const CippSiteRecycleBinDialog = ({
   row,
   tenantFilter,
@@ -33,6 +33,21 @@ export const CippSiteRecycleBinDialog = ({
         ...tenantScope(tenant),
       },
       confirmText: 'Restore [LeafName] from the recycle bin?',
+      condition: () => canRestore,
+      multiPost: false,
+    },
+    {
+      label: 'Delete Permanently',
+      type: 'POST',
+      icon: <CippIcons.DeleteForever />,
+      url: '/api/ExecDeleteRecycleBinItems',
+      data: {
+        Ids: 'Id',
+        SiteUrl: siteUrl,
+        ...tenantScope(tenant),
+      },
+      confirmText:
+        'Permanently delete [LeafName] from the recycle bin? It cannot be restored afterwards.',
       condition: () => canRestore,
       multiPost: false,
     },
