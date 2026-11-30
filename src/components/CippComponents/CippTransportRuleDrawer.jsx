@@ -5,7 +5,6 @@ import { Grid } from "@mui/system";
 import { useForm, useWatch } from "react-hook-form";
 import { CippOffCanvas } from "./CippOffCanvas";
 import CippFormComponent from "./CippFormComponent";
-import { CippFormDomainSelector } from "./CippFormDomainSelector";
 import { CippApiResults } from "./CippApiResults";
 import { useSettings } from "../../hooks/use-settings";
 import { ApiGetCall, ApiPostCall } from "../../api/ApiCall";
@@ -347,12 +346,12 @@ export const CippTransportRuleDrawer = ({
     if (rule.SetHeaderName) formData.SetHeaderName = rule.SetHeaderName;
     if (rule.SetHeaderValue) formData.SetHeaderValue = rule.SetHeaderValue;
     if (rule.ApplyHtmlDisclaimerText) formData.ApplyHtmlDisclaimerText = rule.ApplyHtmlDisclaimerText;
-    if (rule.ApplyHtmlDisclaimerLocation) {
-      formData.ApplyHtmlDisclaimerLocation = { value: rule.ApplyHtmlDisclaimerLocation, label: rule.ApplyHtmlDisclaimerLocation };
-    }
-    if (rule.ApplyHtmlDisclaimerFallbackAction) {
-      formData.ApplyHtmlDisclaimerFallbackAction = { value: rule.ApplyHtmlDisclaimerFallbackAction, label: rule.ApplyHtmlDisclaimerFallbackAction };
-    }
+    // Older templates saved these single-value fields as a list.
+    ["ApplyHtmlDisclaimerLocation", "ApplyHtmlDisclaimerFallbackAction"].forEach((field) => {
+      const stored = Array.isArray(rule[field]) ? rule[field][0] : rule[field];
+      const value = stored?.value ?? stored;
+      if (value) formData[field] = { value, label: value };
+    });
     if (rule.IncidentReportContent) {
       const incidentReportContentValues = Array.isArray(rule.IncidentReportContent)
         ? rule.IncidentReportContent
@@ -1015,24 +1014,33 @@ export const CippTransportRuleDrawer = ({
       case "RecipientDomainIs":
         return (
           <Grid size={12} key={conditionValue}>
-            {templateMode ? (
-              <CippFormComponent
-                type="autoComplete"
-                label={conditionLabel}
-                name={conditionValue}
-                formControl={formControl}
-                multiple={true}
-                options={[]}
-                {...tenantPicker()}
-              />
-            ) : (
-              <CippFormDomainSelector
-                fullWidth
-                label={conditionLabel}
-                name={conditionValue}
-                formControl={formControl}
-              />
-            )}
+            <CippFormComponent
+              type="autoComplete"
+              label={conditionLabel}
+              name={conditionValue}
+              formControl={formControl}
+              multiple={true}
+              creatable={true}
+              options={[]}
+              placeholder="Select or type a domain (e.g., contoso.com)"
+              {...tenantPicker({
+                url: "/api/ListGraphRequest",
+                queryKey: `Domains-TransportRules-${currentTenant}`,
+                data: {
+                  Endpoint: "domains",
+                  tenantFilter: currentTenant,
+                  $select: "id,isVerified,isDefault",
+                  $top: 99,
+                },
+                labelField: "id",
+                valueField: "id",
+                dataKey: "Results",
+                dataFilter: (domains) =>
+                  domains
+                    .filter((domain) => domain.rawData?.isVerified)
+                    .sort((a, b) => Number(Boolean(b.rawData?.isDefault)) - Number(Boolean(a.rawData?.isDefault))),
+              })}
+            />
           </Grid>
         );
 
@@ -1214,6 +1222,7 @@ export const CippTransportRuleDrawer = ({
               label={actionLabel}
               name={actionValue}
               formControl={formControl}
+              multiple={false}
               options={[
                 { value: "-1", label: "-1 (Bypass spam filtering)" },
                 ...Array.from({ length: 10 }, (_, i) => ({
@@ -1313,6 +1322,7 @@ export const CippTransportRuleDrawer = ({
                   label="Disclaimer location"
                   name="ApplyHtmlDisclaimerLocation"
                   formControl={formControl}
+                  multiple={false}
                   options={[
                     { value: "Append", label: "Append (bottom)" },
                     { value: "Prepend", label: "Prepend (top)" },
@@ -1325,6 +1335,7 @@ export const CippTransportRuleDrawer = ({
                   label="Fallback action"
                   name="ApplyHtmlDisclaimerFallbackAction"
                   formControl={formControl}
+                  multiple={false}
                   options={[
                     { value: "Wrap", label: "Wrap message" },
                     { value: "Ignore", label: "Ignore and send" },

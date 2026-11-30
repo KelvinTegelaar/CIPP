@@ -527,12 +527,16 @@ export const CippFormComponent = (props) => {
               name={convertedName}
               control={formControl.control}
               defaultValue={defaultValue || false}
+              rules={validators}
               render={({ field }) =>
                 renderSwitchWithLabel(
                   <Switch
-                    checked={Boolean(field.value)}
                     {...omitFullWidth(other)}
-                    {...formControl.register(convertedName, { ...validators })}
+                    name={field.name}
+                    inputRef={field.ref}
+                    checked={Boolean(field.value)}
+                    onChange={(event) => field.onChange(event.target.checked)}
+                    onBlur={field.onBlur}
                   />,
                 )
               }
@@ -926,7 +930,7 @@ export const CippFormComponent = (props) => {
                     id={`file-input-${convertedName}`}
                     type="file"
                     sx={{ display: "none" }}
-                    slotProps={{ input: { ...other } }}
+                    slotProps={{ input: { ...other, onChange: undefined } }}
                     onChange={(e) => {
                       const file = e.target.files[0];
                       field.onChange(file);

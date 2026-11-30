@@ -49,10 +49,10 @@ describe('LegacyInfrastructureDialog', () => {
 
     const continueButton = screen.getByRole('button', { name: /Continue without migrating/ })
     expect(continueButton).toBeDisabled()
-    expect(continueButton).toHaveTextContent('(10)')
+    expect(continueButton).toHaveTextContent('(30)')
 
     act(() => {
-      vi.advanceTimersByTime(9000)
+      vi.advanceTimersByTime(29000)
     })
     expect(screen.getByRole('button', { name: /Continue without migrating/ })).toBeDisabled()
 

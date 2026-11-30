@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { renderWithProviders, settingsWith } from '../../test-utils'
 import { CippDataTable } from '../../../src/components/CippTable/CippDataTable'
 import { SettingsContext } from '../../../src/contexts/settings-context'
+import router from '../../mocks/next-router'
 
 // save-preset invalidation refetches presetList in the background (data swap, no
 // isSuccess transition), the Filters dropdown must rebuild from the refetched list
@@ -514,6 +515,49 @@ describe('CIPPTableToptoolbar bulk noConfirm customFunction', () => {
   })
 })
 
+describe('CIPPTableToptoolbar bulk customComponent actions', () => {
+  it('offers a customComponent action in bulk only when it also has a url', async () => {
+    const user = userEvent.setup()
+    const customComponent = vi.fn(() => null)
+
+    renderWithProviders(
+      <CippDataTable
+        viewMode="cards"
+        queryKey="StaticDataUsersCustomComponent"
+        data={rows}
+        simpleColumns={['displayName', 'mail']}
+        title="Users"
+        maxHeightOffset="100px"
+        actions={[
+          {
+            label: 'Sync Device',
+            type: 'POST',
+            url: '/api/ExecDeviceAction',
+            data: { GUID: 'id', Action: 'syncDevice' },
+            confirmText: 'Are you sure you want to sync [displayName]?',
+            customComponent,
+          },
+          { label: 'Drawer Only', customComponent },
+        ]}
+      />
+    )
+    await screen.findByText('Users')
+
+    await user.click(screen.getByRole('button', { name: 'Select' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Alice Smith' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select Bob Johnson' }))
+    await user.click(screen.getByRole('button', { name: 'Actions' }))
+
+    const syncButton = await screen.findByRole('button', { name: 'Sync Device' })
+    expect(screen.queryByRole('button', { name: 'Drawer Only' })).not.toBeInTheDocument()
+    await user.click(syncButton)
+
+    // The confirm dialog, not the single-row component
+    expect(await screen.findByText(/Are you sure you want to sync/)).toBeInTheDocument()
+    expect(customComponent).not.toHaveBeenCalled()
+  })
+})
+
 describe('CIPPTableToptoolbar - tenant switch', () => {
   function TenantSwitchTable() {
     const [tenant, setTenant] = React.useState('a.com')
@@ -571,5 +615,140 @@ describe('CIPPTableToptoolbar - tenant switch', () => {
     } finally {
       api.paginated = routePaginated
     }
+  }, 30000)
+})
+
+describe('CippDataTable - deep links from the URL', () => {
+  afterEach(() => {
+    router.query = {}
+  })
+
+  it('starts the page table with the linked search applied', async () => {
+    router.query = { search: 'carol' }
+    renderGraphTable({ deepLink: true })
+
+    await screen.findByText('1-1 of 1')
+    expect(screen.getByPlaceholderText('Search...')).toHaveValue('carol')
+  }, 30000)
+
+  it('keeps the linked search instead of restoring a saved filter', async () => {
+    router.query = { search: 'carol' }
+    renderGraphTable({ persistenceKey: 'SlotsTest', deepLink: true }, {
+      settings: settingsWith({
+        persistFilters: true,
+        setLastUsedFilter: vi.fn(),
+        lastUsedFilters: {
+          SlotsTest: { type: 'column', value: [{ id: 'department', value: 'Sales' }], name: 'Sales only' },
+        },
+      }),
+    })
+    await screen.findByText('1-1 of 1')
+    // past the restore effect's setTimeout(100): Sales only would leave Carol filtered out
+    await new Promise((resolve) => setTimeout(resolve, 250))
+
+    expect(screen.getByText('1-1 of 1')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Search...')).toHaveValue('carol')
+  }, 30000)
+
+  it('leaves tables that are not the page table alone, such as one in a drawer', async () => {
+    router.query = { search: 'carol' }
+    renderGraphTable()
+
+    await screen.findByText('1-3 of 3')
+    expect(screen.getByPlaceholderText('Search...')).toHaveValue('')
+  }, 30000)
+
+  it('opens the linked row in its drawer', async () => {
+    router.query = { open: 'u-2' }
+    renderWithProviders(
+      <CippDataTable
+        queryKey="StaticDataDeepLink"
+        data={[
+          { id: 'u-1', displayName: 'Alice Smith', mail: 'alice@contoso.com' },
+          { id: 'u-2', displayName: 'Bob Johnson', mail: 'bob@contoso.com' },
+        ]}
+        simpleColumns={['displayName']}
+        offCanvas={{ extendedInfoFields: ['displayName', 'mail'] }}
+        maxHeightOffset="100px"
+        deepLink
+      />
+    )
+
+    // the row body is virtualized away in jsdom, so the address can only come from the drawer
+    expect(await screen.findByText('bob@contoso.com')).toBeInTheDocument()
+    expect(screen.queryByText('alice@contoso.com')).not.toBeInTheDocument()
+  }, 30000)
+})
+
+describe('CIPPTableToptoolbar - selection hidden by a filter', () => {
+  it('counts selected rows the filter hides and clears only those', async () => {
+    const user = userEvent.setup()
+    // rows only render as cards in jsdom, so select there and read the desktop toolbar after
+    const Harness = () => {
+      const [viewMode, setViewMode] = React.useState('cards')
+      return (
+        <>
+          <button onClick={() => setViewMode('table')}>Show table</button>
+          <CippDataTable
+            viewMode={viewMode}
+            queryKey="StaticDataHiddenSelection"
+            data={rows}
+            simpleColumns={['displayName', 'mail', 'department']}
+            filters={tablePresets}
+            title="Users"
+            maxHeightOffset="100px"
+            actions={[{ label: 'Delete', url: '/api/Test', data: { ID: 'mail' } }]}
+          />
+        </>
+      )
+    }
+    renderWithProviders(<Harness />)
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Alice Smith' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select Bob Johnson' }))
+    await user.click(screen.getByRole('button', { name: 'Show table' }))
+
+    await screen.findByText(/2 rows selected/)
+    expect(screen.queryByText(/hidden$/)).toBeNull()
+
+    await user.type(screen.getByPlaceholderText('Search...'), 'alice')
+    await screen.findByText('1 hidden')
+
+    await user.click(screen.getByRole('button', { name: 'Clear hidden' }))
+    await screen.findByText(/1 rows selected/)
+    expect(screen.queryByText(/hidden$/)).toBeNull()
+  }, 30000)
+
+  it('keeps the count and Bulk Actions when the selection count reaches the visible row count', async () => {
+    const user = userEvent.setup()
+    const Harness = () => {
+      const [viewMode, setViewMode] = React.useState('cards')
+      return (
+        <>
+          <button onClick={() => setViewMode('table')}>Show table</button>
+          <CippDataTable
+            viewMode={viewMode}
+            queryKey="StaticDataHiddenSelection"
+            data={rows}
+            simpleColumns={['displayName', 'mail', 'department']}
+            filters={tablePresets}
+            title="Users"
+            maxHeightOffset="100px"
+            actions={[{ label: 'Delete', url: '/api/Test', data: { ID: 'mail' } }]}
+          />
+        </>
+      )
+    }
+    renderWithProviders(<Harness />)
+    await user.click(await screen.findByRole('button', { name: 'Select' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Alice Smith' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select Bob Johnson' }))
+    await user.click(screen.getByRole('button', { name: 'Show table' }))
+    // shows Alice (selected) and Carol (not): 2 selected, 2 visible, not all visible selected
+    await user.type(screen.getByPlaceholderText('Search...'), 'li')
+
+    await screen.findByText('1 hidden')
+    expect(screen.getByText(/2 rows selected/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Bulk Actions' })).toBeInTheDocument()
   }, 30000)
 })

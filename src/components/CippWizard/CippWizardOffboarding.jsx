@@ -21,6 +21,10 @@ import {
   getSharedMailboxLicenseReasons,
   useSharedMailboxLicenseData,
 } from '../CippComponents/CippSharedMailboxLicenseAlert'
+import {
+  CippOneDriveCopyAlert,
+  CippOneDriveCopyLibraryPicker,
+} from '../CippComponents/CippOneDriveCopyLibraryPicker'
 
 export const CippWizardOffboarding = (props) => {
   const { postUrl, formControl, onPreviousStep, onNextStep, currentStep } = props
@@ -32,6 +36,11 @@ export const CippWizardOffboarding = (props) => {
   const disableForwarding = useWatch({ control: formControl.control, name: 'disableForwarding' })
   const deleteUser = useWatch({ control: formControl.control, name: 'DeleteUser' })
   const convertToShared = useWatch({ control: formControl.control, name: 'ConvertToShared' })
+  const oneDriveCopyTo = useWatch({ control: formControl.control, name: 'OneDriveCopyTo' })
+  const oneDriveCopyLibrary = useWatch({ control: formControl.control, name: 'OneDriveCopyLibrary' })
+  const oneDriveCopySelected =
+    (Array.isArray(oneDriveCopyTo) ? oneDriveCopyTo.length > 0 : !!oneDriveCopyTo) ||
+    !!oneDriveCopyLibrary?.library?.value
 
   // The HaloPSA ticket box is only meaningful when that integration is configured.
   const integrationSettings = ApiGetCall({
@@ -113,6 +122,9 @@ export const CippWizardOffboarding = (props) => {
         formControl.setValue('HIDDEN_defaultsSource', 'user')
       }
 
+      // A library default belongs to one tenant, so never carry it over to another
+      formControl.setValue('OneDriveCopyLibrary', tenantDefaults?.OneDriveCopyLibrary ?? null)
+
       // Mark that we've applied defaults for this tenant
       formControl.setValue('HIDDEN_appliedDefaultsForTenant', currentTenantId)
     }
@@ -124,6 +136,13 @@ export const CippWizardOffboarding = (props) => {
       formControl.setValue('KeepCopy', false)
     }
   }, [disableForwarding, formControl])
+
+  // The OneDrive copy only runs for a blocked account, so it turns Disable sign in on and keeps it on
+  useEffect(() => {
+    if (oneDriveCopySelected) {
+      formControl.setValue('DisableSignIn', true)
+    }
+  }, [oneDriveCopySelected, formControl])
 
   // Clear every field the UI disables when deleting the user, so submitted values match what is shown
   useEffect(() => {
@@ -154,6 +173,8 @@ export const CippWizardOffboarding = (props) => {
       formControl.setValue('AccessAutomap', null)
       formControl.setValue('AccessSendAs', null)
       formControl.setValue('AccessSendOnBehalf', null)
+      formControl.setValue('OneDriveCopyTo', null)
+      formControl.setValue('OneDriveCopyLibrary', null)
       formControl.setValue('forward', null)
       formControl.setValue('OOO', '')
     }
@@ -337,7 +358,7 @@ export const CippWizardOffboarding = (props) => {
                 label="Disable Sign in"
                 type="switch"
                 formControl={formControl}
-                disabled={!!deleteUser}
+                disabled={!!deleteUser || oneDriveCopySelected}
               />
               <CippFormComponent
                 name="ClearImmutableId"
@@ -536,6 +557,41 @@ export const CippWizardOffboarding = (props) => {
                   },
                 }}
               />
+              <CippFormComponent
+                sx={{ m: 1 }}
+                name="OneDriveCopyTo"
+                label="Copy OneDrive to user(s)"
+                disabled={!!deleteUser}
+                type="autoComplete"
+                placeholder="Leave blank if not needed"
+                formControl={formControl}
+                multi
+                api={{
+                  tenantFilter: currentTenant ? currentTenant.value : undefined,
+                  labelField: (option) => `${option.displayName} (${option.userPrincipalName})`,
+                  valueField: 'id',
+                  url: '/api/ListGraphRequest',
+                  dataKey: 'Results',
+                  queryKey: `Offboarding-Users-${currentTenant ? currentTenant.value : 'default'}`,
+                  data: {
+                    Endpoint: 'users',
+                    manualPagination: true,
+                    $select: 'id,userPrincipalName,displayName',
+                    $count: true,
+                    $orderby: 'displayName',
+                    $top: 999,
+                  },
+                }}
+              />
+              <Box sx={{ m: 1, width: '100%' }}>
+                <CippOneDriveCopyLibraryPicker
+                  name="OneDriveCopyLibrary"
+                  formControl={formControl}
+                  tenantFilter={currentTenant ? currentTenant.value : undefined}
+                  disabled={!!deleteUser}
+                />
+                {oneDriveCopySelected && <CippOneDriveCopyAlert />}
+              </Box>
               <Typography variant="subtitle2" sx={{ mt: 3 }} gutterBottom>
                 Email Forwarding
               </Typography>

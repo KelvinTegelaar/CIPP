@@ -723,15 +723,26 @@ const jsonBox = (value, isCompliant) => (
   </Box>
 )
 
+const VIEW_MODES = ['tenant', 'standard', 'template', 'history']
+
 const Page = () => {
   const pageTitle = 'Baseline Alignment'
   const router = useRouter()
   const currentTenant = useSettings().currentTenant
   const [viewMode, setViewMode] = useState('tenant')
-  // Deep link: ?view=standard opens the by-standard view (query is empty until the router is ready).
+  // Deep link: ?view= selects the view (query is empty until the router is ready).
   useEffect(() => {
-    if (router.isReady && router.query.view === 'standard') setViewMode('standard')
+    if (router.isReady && VIEW_MODES.includes(router.query.view)) setViewMode(router.query.view)
   }, [router.isReady, router.query.view])
+  // Keeps ?view= in step so a refresh or shared link lands on the same view.
+  const changeView = (newViewMode, extraQuery = {}) => {
+    setViewMode(newViewMode)
+    router.replace(
+      { pathname: router.pathname, query: { ...router.query, ...extraQuery, view: newViewMode } },
+      undefined,
+      { shallow: true }
+    )
+  }
   const [baselineIdPick, setBaselineIdPick] = useState(undefined)
   const [stagePick, setStagePick] = useState(undefined)
   const [advanceTarget, setAdvanceTarget] = useState(null)
@@ -742,6 +753,7 @@ const Page = () => {
   const denyPathDialog = useDialog()
   const [removeOverrideTarget, setRemoveOverrideTarget] = useState(null)
   const removeOverrideDialog = useDialog()
+  const runAllDialog = useDialog()
   // Filtering re-orders the timeline, so expansion state keys on stable event/run
   // identity rather than render index.
   const [expandedEvents, setExpandedEvents] = useState(new Set())
@@ -1017,11 +1029,10 @@ const Page = () => {
         'Fix [standardLabel] on [tenantFilter] now? CIPP immediately applies the configured expected value.',
       multiPost: false,
       relatedQueryKeys,
-      // Running remediation by hand is always possible - the engine deploys the expected
-      // value regardless of the current state, and a license bought after the last run
-      // should not block trying. Manual tasks have nothing to deploy; a Conflict has no
-      // unambiguous expected value to deploy.
-      condition: (row) => !isManualTaskRow(row) && row.status !== 'Conflict',
+      // Triaged rows are held: remediating would overwrite the accepted values.
+      condition: (row) =>
+        !isManualTaskRow(row) &&
+        !['Conflict', 'Accepted', 'Partially Accepted', 'Denied - Delete Pending'].includes(row.status),
       hideCondition: (row) => isManualTaskRow(row),
     },
     {
@@ -1126,7 +1137,14 @@ const Page = () => {
       color: 'info',
       // Overrides configure ONE tenant's settings in a dialog - meaningless as a bulk action.
       hideBulk: true,
-      defaultvalues: expiryDefaults,
+      defaultvalues: (row) => {
+        const effectiveTier = (row?.inheritance ?? []).find((tier) => tier.effective)
+        return {
+          ...expiryDefaults(),
+          remediateEnabled: effectiveTier?.remediateEnabled === true,
+          alertEnabled: effectiveTier?.alertEnabled ?? true,
+        }
+      },
       data: {
         action: '!createOverride',
         tenantFilter: 'tenantFilter',
@@ -1150,8 +1168,21 @@ const Page = () => {
               namePrefix="variables"
               initialValues={variableValuesFromExpected(
                 standard,
-                row.expectedValue
+                row.expectedValue,
+                (row.inheritance ?? []).find((tier) => tier.effective)?.value
               )}
+            />
+            <CippFormComponent
+              type="switch"
+              name="remediateEnabled"
+              label="Automatically fix this when the setting drifts"
+              formControl={formHook}
+            />
+            <CippFormComponent
+              type="switch"
+              name="alertEnabled"
+              label="Alert on new deviation"
+              formControl={formHook}
             />
             <CippFormComponent
               type="textField"
@@ -1432,6 +1463,11 @@ const Page = () => {
         <Stack spacing={0}>
           {propertyList(properties)}
           <Stack spacing={2} sx={{ p: 2 }}>
+            {findDefinition(row.standardName)?.helpText && (
+              <Typography variant="body2" color="text.secondary">
+                {findDefinition(row.standardName).helpText}
+              </Typography>
+            )}
             {row.status === 'Conflict' && (
               <Alert severity="error">
                 Two baselines configure this standard at the same assignment
@@ -2096,6 +2132,9 @@ const Page = () => {
                         {runModeLabels[run.mode] ?? run.mode}, triggered by{' '}
                         {run.triggeredBy}
                         {run.remediated ? ', remediated' : ''}
+                        {run.runCount > 1
+                          ? `. Same result for ${run.runCount} runs, last ${parseCippDate(run.lastRunAt).toLocaleString()}`
+                          : ''}
                       </Typography>
                       {run.detail && (
                         <Typography
@@ -2117,17 +2156,6 @@ const Page = () => {
               startIcon={<CippIcons.EyeIcon />}
               sx={{ alignSelf: 'flex-start' }}
               onClick={() => {
-                // The tenant selector follows ?tenantFilter=, so switch through the URL.
-                if (row.tenantFilter !== currentTenant) {
-                  router.replace(
-                    {
-                      pathname: router.pathname,
-                      query: { ...router.query, tenantFilter: row.tenantFilter },
-                    },
-                    undefined,
-                    { shallow: true }
-                  )
-                }
                 setHistoryFilters({
                   standard: row.standardName ? [row.standardName] : [],
                   outcome: [],
@@ -2135,7 +2163,11 @@ const Page = () => {
                   search: '',
                   days: 0,
                 })
-                setViewMode('history')
+                // The tenant selector follows ?tenantFilter=, so switch through the URL.
+                changeView(
+                  'history',
+                  row.tenantFilter !== currentTenant ? { tenantFilter: row.tenantFilter } : {}
+                )
               }}
             >
               View full history
@@ -2515,7 +2547,7 @@ const Page = () => {
       exclusive
       size="small"
       onChange={(event, newViewMode) => {
-        if (newViewMode !== null) setViewMode(newViewMode)
+        if (newViewMode !== null) changeView(newViewMode)
       }}
       sx={{
         // Four options do not fit a phone viewport on one line, so wrap below md.
@@ -3414,6 +3446,16 @@ const Page = () => {
                                     sx={{ fontSize: '0.7rem', height: 20 }}
                                   />
                                 </Tooltip>
+                                {event.runCount > 1 && (
+                                  <Tooltip title={`Last run ${event.lastRunId}`}>
+                                    <Chip
+                                      label={`Same result for ${event.runCount} runs · last ${parseCippDate(event.lastRunAt).toLocaleString()}`}
+                                      size="small"
+                                      variant="outlined"
+                                      sx={{ fontSize: '0.7rem', height: 20 }}
+                                    />
+                                  </Tooltip>
+                                )}
                                 {event.alerted && (
                                   <Chip
                                     label="Alert sent"
@@ -3595,6 +3637,13 @@ const Page = () => {
               <Stack direction="row" spacing={1} sx={{
                 alignItems: "center"
               }}>
+                <Button
+                  variant="outlined"
+                  startIcon={<CippIcons.PlayArrow />}
+                  onClick={runAllDialog.handleOpen}
+                >
+                  Run All Assigned Baselines
+                </Button>
                 <CippQueueTracker
                   queueId={latestBaselineQueueId}
                   queryKey={`ListBaselineAlignment-${currentTenant}`}
@@ -3635,6 +3684,19 @@ const Page = () => {
               ]}
             />
             {dialogs}
+            <CippApiDialog
+              createDialog={runAllDialog}
+              title="Run All Assigned Baselines"
+              api={{
+                url: '/api/ExecBaselineRun',
+                type: 'POST',
+                data: { mode: '!run', tenantFilter: 'tenantFilter' },
+                confirmText:
+                  'Run every baseline assigned to [tenantFilter] now? Stages set to report only will report; stages set to remediate will fix drift, the same as the scheduled run.',
+                relatedQueryKeys,
+              }}
+              row={{ tenantFilter: currentTenant }}
+            />
           </Stack>
         </Container>
       </>
