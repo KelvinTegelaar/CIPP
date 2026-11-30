@@ -192,6 +192,23 @@ const CippTenantGroupRuleBuilder = ({ formControl, name = "dynamicRules" }) => {
                     />
                   </Grid>
                 </Grid>
+              ) : watchedRules?.[ruleIndex]?.property?.type === "mailProvider" ? (
+                <CippFormComponent
+                  type="autoComplete"
+                  name={`${name}.${ruleIndex}.value`}
+                  label="Value"
+                  formControl={formControl}
+                  required
+                  placeholder="Select value"
+                  multiple={false}
+                  api={{
+                    url: "/api/ListMailProviders",
+                    labelField: "Name",
+                    valueField: "Name",
+                    queryKey: "ListMailProviders",
+                    excludeTenantFilter: true,
+                  }}
+                />
               ) : watchedRules?.[ruleIndex]?.property?.type === "gdapAge" ? (
                 <CippFormComponent
                   type="number"
@@ -249,6 +266,8 @@ const CippTenantGroupRuleBuilder = ({ formControl, name = "dynamicRules" }) => {
         "Custom Variable: Environment equals Production"
         {" | "}
         "GDAP Relationship Age (days) Greater Than or Equal 14"
+        {" | "}
+        "Mail Provider equals Barracuda Email Gateway Defense"
       </Alert>
 
       {/* Logic Operator Selection */}

@@ -139,6 +139,11 @@ export const getTenantGroupPropertyOptions = () => {
       value: "gdapRelationshipAge",
       type: "gdapAge",
     },
+    {
+      label: "Mail Provider",
+      value: "mailProvider",
+      type: "mailProvider",
+    },
   ];
 };
 
@@ -209,8 +214,8 @@ export const getTenantGroupOperatorOptions = (propertyType) => {
     return [...numericOperators, ...baseOperators];
   }
 
-  // Delegated Access Status only supports equals/not equals
-  if (propertyType === "delegatedAccess") {
+  // Delegated Access Status and Mail Provider only support equals/not equals
+  if (propertyType === "delegatedAccess" || propertyType === "mailProvider") {
     return baseOperators;
   }
 

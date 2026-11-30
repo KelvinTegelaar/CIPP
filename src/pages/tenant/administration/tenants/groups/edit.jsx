@@ -102,6 +102,8 @@ const Page = () => {
                     ? "Custom Variable"
                     : rule.property === "gdapRelationshipAge"
                     ? "GDAP Relationship Age (days)"
+                    : rule.property === "mailProvider"
+                    ? "Mail Provider"
                     : rule.property,
                 value: rule.property,
                 type:
@@ -117,6 +119,8 @@ const Page = () => {
                     ? "customVariable"
                     : rule.property === "gdapRelationshipAge"
                     ? "gdapAge"
+                    : rule.property === "mailProvider"
+                    ? "mailProvider"
                     : "unknown",
               },
               operator: {
