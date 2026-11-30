@@ -3,9 +3,11 @@ import { useForm } from 'react-hook-form'
 import { renderWithProviders } from '../../test-utils'
 import { api, postResult } from '../../mocks/api-call'
 import { CippApiDialog } from '../../../src/components/CippComponents/CippApiDialog'
+import { CippFormCondition } from '../../../src/components/CippComponents/CippFormCondition'
 import {
   CippVariablePreview,
   CippVariableValueField,
+  JOIN_INHERITED_FIELD,
   VALUE_FIELD,
   VARIABLE_TYPE_FIELD,
 } from '../../../src/components/CippComponents/CippCustomVariables'
@@ -97,6 +99,37 @@ describe('CippVariableValueField', () => {
 
     await waitFor(() => expect(valueBox()).toHaveValue('LocalAdmin'))
     expect(valueBox().tagName).toBe('INPUT')
+  })
+
+  it('offers the join switch for a list or collection type, and not for any other type', () => {
+    const JoinHarness = ({ VariableType }) => {
+      const formControl = useForm({ defaultValues: { VariableType } })
+      return (
+        <CippFormCondition
+          {...JOIN_INHERITED_FIELD.condition}
+          formControl={formControl}
+        >
+          <span>join switch</span>
+        </CippFormCondition>
+      )
+    }
+    for (const [type, shown] of [
+      [{ label: 'List', value: 'list' }, true],
+      [
+        {
+          label: 'Collection (repeats the entry it is in)',
+          value: 'collection',
+        },
+        true,
+      ],
+      [{ label: 'String', value: 'string' }, false],
+    ]) {
+      const { unmount } = renderWithProviders(
+        <JoinHarness VariableType={type} />
+      )
+      expect(!!screen.queryByText('join switch')).toBe(shown)
+      unmount()
+    }
   })
 })
 

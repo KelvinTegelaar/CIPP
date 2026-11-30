@@ -104,10 +104,9 @@ export const JOIN_INHERITED_FIELD = {
   name: 'JoinInherited',
   label: 'Add to the inherited list instead of replacing it',
   condition: {
-    field: 'VariableType',
+    field: 'VariableType.value',
     compareType: 'isOneOf',
     compareValue: ['list', 'collection'],
-    propertyName: 'value',
   },
 }
 
