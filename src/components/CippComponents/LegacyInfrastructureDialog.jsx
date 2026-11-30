@@ -15,11 +15,9 @@ import { CippIcons } from '../../utils/icon-registry'
 // Keyed on the notice id, like the banner, so a re-issued notice comes back for everyone.
 const SNOOZE_KEY_PREFIX = 'cipp_legacy_infrastructure_snoozed:'
 
-// Before the cutoff the dialog can be waved through after a short wait and stays away for a
-// working shift. Once the legacy infrastructure has stopped receiving updates it comes back every
-// hour and makes people sit through a longer wait, since at that point there is nothing left to
-// weigh up.
-const BEFORE_CUTOFF = { waitSeconds: 10, snoozeMs: 8 * 60 * 60 * 1000 }
+// The dialog always stays up for 30 seconds before it can be closed. Before the cutoff it then
+// stays away for a working shift; once updates have stopped it comes back every hour.
+const BEFORE_CUTOFF = { waitSeconds: 30, snoozeMs: 8 * 60 * 60 * 1000 }
 const AFTER_CUTOFF = { waitSeconds: 30, snoozeMs: 60 * 60 * 1000 }
 
 const readSnoozedAt = (key) => {
