@@ -7,6 +7,7 @@ import { CippDataTable } from '../CippTable/CippDataTable'
 import { CippIcons } from '../../utils/icon-registry'
 import { getCippError } from '../../utils/get-cipp-error'
 import { parseCippDate } from '../../utils/parse-cipp-date'
+import { getCippTranslation } from '../../utils/get-cipp-translation'
 import { isMultiTenant } from '../../utils/tenant-selection'
 import { useSettings } from '../../hooks/use-settings'
 
@@ -19,12 +20,56 @@ const asArray = (value) =>
 const formatDate = (value) =>
   value ? parseCippDate(value).toLocaleString() : 'N/A'
 
-const showValue = (value) =>
-  value === null || value === undefined
-    ? 'Not set'
-    : typeof value === 'object'
-      ? JSON.stringify(value, null, 2)
-      : String(value)
+// A value the way a person would say it: Yes and No, a list, or Not set.
+const showValue = (value) => {
+  if (value === null || value === undefined || value === '') return 'Not set'
+  if (value === true || `${value}`.toLowerCase() === 'true') return 'Yes'
+  if (value === false || `${value}`.toLowerCase() === 'false') return 'No'
+  if (Array.isArray(value)) {
+    if (value.length === 0) return 'None'
+    return value
+      .map((entry) =>
+        entry !== null && typeof entry === 'object'
+          ? JSON.stringify(entry)
+          : String(entry)
+      )
+      .join(', ')
+  }
+  return typeof value === 'object'
+    ? JSON.stringify(value, null, 2)
+    : String(value)
+}
+
+// The definition's own name for a setting, else the property name in words.
+const settingName = (difference) =>
+  difference.Label ||
+  getCippTranslation(
+    `${difference.Property}`
+      .replace(/\[\d+\]/g, '')
+      .replace(/\.\d+(?=\.|$)/g, '')
+  )
+
+const DifferenceValue = ({ label, value, text, color }) => (
+  <Box sx={{ flex: '1 1 140px', minWidth: 0 }}>
+    <Typography
+      variant="caption"
+      sx={{ color: 'text.secondary', display: 'block' }}
+    >
+      {label}
+    </Typography>
+    <Typography
+      variant="body2"
+      sx={{
+        color,
+        fontWeight: 600,
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word',
+      }}
+    >
+      {text || showValue(value)}
+    </Typography>
+  </Box>
+)
 
 const statusFilters = ['Recommended', 'Covered by a baseline'].map(
   (status) => ({
@@ -89,13 +134,29 @@ const RecommendationDetails = ({ row }) => (
         <SectionTitle>Settings That Differ</SectionTitle>
         {asArray(row.differences).map((difference, index) => (
           <Box key={`${difference.Property}-${index}`} sx={boxSx}>
-            <Typography variant="subtitle2">{difference.Property}</Typography>
-            <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-              Recommended: {showValue(difference.ExpectedValue)}
+            <Typography variant="subtitle2">
+              {settingName(difference)}
             </Typography>
-            <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-              Current: {showValue(difference.ReceivedValue)}
-            </Typography>
+            <Stack
+              direction="row"
+              spacing={1}
+              useFlexGap
+              sx={{ alignItems: 'center', flexWrap: 'wrap', mt: 0.5 }}
+            >
+              <DifferenceValue
+                label="Now"
+                value={difference.ReceivedValue}
+                text={difference.ReceivedText}
+                color="warning.main"
+              />
+              <CippIcons.ArrowForward fontSize="small" color="disabled" />
+              <DifferenceValue
+                label="We recommend"
+                value={difference.ExpectedValue}
+                text={difference.ExpectedText}
+                color="success.main"
+              />
+            </Stack>
           </Box>
         ))}
       </>
@@ -141,7 +202,14 @@ export const CippManagedBaselineRecommendations = () => {
   const listError = list.isError ? getCippError(list.error) : null
   // The table re-syncs whenever its data or actions are new objects, so both keep their identity.
   const results = list.data?.Results
-  const rows = useMemo(() => asArray(results), [results])
+  const rows = useMemo(
+    () =>
+      asArray(results).map((row) => ({
+        ...row,
+        differsOn: [...new Set(asArray(row.differences).map(settingName))],
+      })),
+    [results]
+  )
   const recommended = rows.filter((row) => row.status === 'Recommended')
   const generateMutate = generateCall.mutate
   // No rows means every recommended row.
