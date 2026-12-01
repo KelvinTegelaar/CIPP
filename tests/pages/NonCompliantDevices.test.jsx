@@ -28,21 +28,41 @@ vi.mock('../../src/components/CippCards/CippChartCard', () => ({
   ),
 }))
 vi.mock('../../src/components/CippTable/CippDataTable', () => ({
-  CippDataTable: ({ data }) => (
+  CippDataTable: ({ data, title, actions = [], refreshFunction, cardButton }) => (
     <>
+      <span>{`Table: ${title}`}</span>
+      {cardButton}
+      <button onClick={() => refreshFunction.refetch()}>Refresh table</button>
+      <pre data-testid="table-actions">{JSON.stringify(actions.map((action) => action.label))}</pre>
+      <pre data-testid="table-action-targets">
+        {JSON.stringify(
+          actions.map((action) => [action.link ?? action.data?.GUID, action.hideBulk ?? false])
+        )}
+      </pre>
       <pre data-testid="settings-table">
-        {JSON.stringify(data.map(({ devices, ...setting }) => setting))}
+        {JSON.stringify(data.map(({ devices, settings, ...row }) => row))}
       </pre>
       <pre data-testid="device-error-codes">
-        {JSON.stringify(data.flatMap((setting) => setting.devices.map((device) => device.errorCode)))}
+        {JSON.stringify(
+          data.flatMap((setting) => (setting.devices ?? []).map((device) => device.errorCode))
+        )}
+      </pre>
+      <pre data-testid="device-settings">
+        {JSON.stringify(
+          data.map((device) =>
+            (device.settings ?? []).map((setting) => `${setting.policyName}/${setting.settingName}`)
+          )
+        )}
       </pre>
     </>
   ),
 }))
 import { api, getResult } from '../mocks/api-call'
+import router from '../mocks/next-router'
 import Page from '../../src/pages/endpoint/MEM/non-compliant-devices/index.jsx'
 
 const row = (deviceId, os, policyName, settingName, settingStatus = 'Not compliant', errorCode = 0) => ({
+  id: `${deviceId}-${policyName}`,
   deviceId,
   deviceName: `PC-${deviceId}`,
   os,
@@ -73,6 +93,7 @@ const tableKeys = () => tableRows().map((setting) => `${setting.policyName}/${se
 describe('Non-Compliant Devices page', () => {
   beforeEach(() => {
     api.get = reportResult
+    router.query = {}
   })
 
   it('groups device rows into failing settings per policy, most devices first, flagging the built-in policy', () => {
@@ -138,6 +159,92 @@ describe('Non-Compliant Devices page', () => {
       0,
       0,
     ])
+  })
+
+  it('regroups the rows per device, most failing settings first, with the device actions', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<Page />)
+    await user.click(screen.getByRole('button', { name: 'By device' }))
+
+    expect(screen.getByText('Table: Non-Compliant Devices')).toBeInTheDocument()
+    expect(tableRows()).toEqual([
+      { deviceId: 'd1', deviceName: 'PC-d1', os: 'Windows', id: 'd1', settingCount: 2, policyCount: 2 },
+      { deviceId: 'd2', deviceName: 'PC-d2', os: 'Windows', id: 'd2', settingCount: 1, policyCount: 1 },
+      { deviceId: 'd3', deviceName: 'PC-d3', os: 'iOS', id: 'd3', settingCount: 1, policyCount: 1 },
+    ])
+    expect(JSON.parse(screen.getByTestId('device-settings').textContent)).toEqual([
+      ['Baseline/Require BitLocker', 'Strict/Require BitLocker'],
+      ['Baseline/Require BitLocker'],
+      ['Default Device Compliance Policy/Is active'],
+    ])
+    expect(JSON.parse(screen.getByTestId('table-actions').textContent)).toEqual([
+      'View Device',
+      'Sync Device',
+    ])
+  })
+
+  it('lists every device x setting row flat, each under its own id', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<Page />)
+    await user.click(screen.getByRole('button', { name: 'All rows' }))
+
+    expect(
+      tableRows().map((row) => [row.id, row.policyName, row.errorCode, row.builtInPolicy])
+    ).toEqual([
+      ['d1-Baseline', 'Baseline', 0, false],
+      ['d2-Baseline', 'Baseline', '0x87D1FDE8 (-2016281112)', false],
+      ['d1-Strict', 'Strict', 0, false],
+      ['d3-Default Device Compliance Policy', 'Default Device Compliance Policy', 0, true],
+    ])
+  })
+
+  it('points the flat-row actions at the device id and keeps them out of bulk, as a device repeats there', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<Page />)
+    await user.click(screen.getByRole('button', { name: 'All rows' }))
+
+    expect(JSON.parse(screen.getByTestId('table-action-targets').textContent)).toEqual([
+      ['/endpoint/MEM/devices/device?deviceId=[deviceId]', true],
+      ['deviceId', true],
+    ])
+  })
+
+  it('bypasses the API response cache, so a reload after a sync is not the pre-sync answer', async () => {
+    const { ApiGetCall } = await import('../../src/api/ApiCall')
+    renderWithProviders(<Page />)
+    expect(ApiGetCall.mock.lastCall[0].data).toMatchObject({ InvalidateCIPPCache: true })
+  })
+
+  it('keeps a chart filter when the view changes', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<Page />)
+    await user.click(screen.getByRole('button', { name: 'Require BitLocker (Strict)' }))
+    await user.click(screen.getByRole('button', { name: 'By device' }))
+
+    expect(tableRows().map((device) => [device.id, device.settingCount])).toEqual([['d1', 1]])
+  })
+
+  it('opens the view named in the URL and writes a switch back to it', async () => {
+    router.query = { view: 'device', tenantFilter: 'contoso' }
+    const replace = vi.spyOn(router, 'replace')
+    const user = userEvent.setup()
+    renderWithProviders(<Page />)
+
+    expect(screen.getByText('Table: Non-Compliant Devices')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'All rows' }))
+    expect(replace).toHaveBeenCalledWith(
+      { pathname: '/', query: { view: 'rows', tenantFilter: 'contoso' } },
+      undefined,
+      { shallow: true }
+    )
+    replace.mockRestore()
+  })
+
+  it('re-reads the report from the table refresh button', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<Page />)
+    await user.click(screen.getByRole('button', { name: 'Refresh table' }))
+    expect(reportResult.refetch).toHaveBeenCalledTimes(1)
   })
 
   it('shows a load failure instead of the healthy empty state', () => {
