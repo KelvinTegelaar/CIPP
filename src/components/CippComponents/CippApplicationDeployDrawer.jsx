@@ -13,8 +13,8 @@ import {
 } from './CippIntunePolicyActions'
 import { CippFormCondition } from './CippFormCondition'
 import { CippApiResults } from './CippApiResults'
-import languageList from '../../data/languageList.json'
 import edgeLanguageList from '../../data/edgeLanguageList.json'
+import officeLanguageList from '../../data/officeLanguageList.json'
 import { ApiGetCall, ApiPostCall } from '../../api/ApiCall'
 
 export const CippApplicationDeployDrawer = ({
@@ -714,7 +714,7 @@ export const CippApplicationDeployDrawer = ({
                 type="autoComplete"
                 label="Languages"
                 name="languages"
-                options={languageList.map(({ language, tag }) => ({
+                options={officeLanguageList.map(({ language, tag }) => ({
                   value: tag,
                   label: `${language} (${tag})`,
                 }))}

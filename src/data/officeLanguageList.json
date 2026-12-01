@@ -1,0 +1,370 @@
+[
+  {
+    "language": "Afrikaans",
+    "tag": "af-ZA"
+  },
+  {
+    "language": "Albanian",
+    "tag": "sq-AL"
+  },
+  {
+    "language": "Arabic",
+    "tag": "ar-SA"
+  },
+  {
+    "language": "Armenian",
+    "tag": "hy-AM"
+  },
+  {
+    "language": "Assamese",
+    "tag": "as-IN"
+  },
+  {
+    "language": "Azerbaijani (Latin)",
+    "tag": "az-Latn-AZ"
+  },
+  {
+    "language": "Bangla (Bangladesh)",
+    "tag": "bn-BD"
+  },
+  {
+    "language": "Bangla (Bengali India)",
+    "tag": "bn-IN"
+  },
+  {
+    "language": "Basque (Basque)",
+    "tag": "eu-ES"
+  },
+  {
+    "language": "Bosnian (Latin)",
+    "tag": "bs-latn-BA"
+  },
+  {
+    "language": "Bulgarian",
+    "tag": "bg-BG"
+  },
+  {
+    "language": "Catalan",
+    "tag": "ca-ES"
+  },
+  {
+    "language": "Catalan (Valencia)",
+    "tag": "ca-ES-valencia"
+  },
+  {
+    "language": "Chinese (Simplified)",
+    "tag": "zh-CN"
+  },
+  {
+    "language": "Chinese (Traditional)",
+    "tag": "zh-TW"
+  },
+  {
+    "language": "Croatian",
+    "tag": "hr-HR"
+  },
+  {
+    "language": "Czech",
+    "tag": "cs-CZ"
+  },
+  {
+    "language": "Danish",
+    "tag": "da-DK"
+  },
+  {
+    "language": "Dutch",
+    "tag": "nl-NL"
+  },
+  {
+    "language": "English",
+    "tag": "en-US"
+  },
+  {
+    "language": "Estonian",
+    "tag": "et-EE"
+  },
+  {
+    "language": "Finnish",
+    "tag": "fi-FI"
+  },
+  {
+    "language": "French",
+    "tag": "fr-FR"
+  },
+  {
+    "language": "Galician",
+    "tag": "gl-ES"
+  },
+  {
+    "language": "Georgian",
+    "tag": "ka-GE"
+  },
+  {
+    "language": "German",
+    "tag": "de-DE"
+  },
+  {
+    "language": "Greek",
+    "tag": "el-GR"
+  },
+  {
+    "language": "Gujarati",
+    "tag": "gu-IN"
+  },
+  {
+    "language": "Hausa",
+    "tag": "ha-Latn-NG"
+  },
+  {
+    "language": "Hebrew",
+    "tag": "he-IL"
+  },
+  {
+    "language": "Hindi",
+    "tag": "hi-IN"
+  },
+  {
+    "language": "Hungarian",
+    "tag": "hu-HU"
+  },
+  {
+    "language": "Icelandic",
+    "tag": "is-IS"
+  },
+  {
+    "language": "Igbo",
+    "tag": "ig-NG"
+  },
+  {
+    "language": "Indonesian",
+    "tag": "id-ID"
+  },
+  {
+    "language": "Irish",
+    "tag": "ga-IE"
+  },
+  {
+    "language": "isiXhosa",
+    "tag": "xh-ZA"
+  },
+  {
+    "language": "isiZulu",
+    "tag": "zu-ZA"
+  },
+  {
+    "language": "Italian",
+    "tag": "it-IT"
+  },
+  {
+    "language": "Japanese",
+    "tag": "ja-JP"
+  },
+  {
+    "language": "Kannada",
+    "tag": "kn-IN"
+  },
+  {
+    "language": "Kazakh",
+    "tag": "kk-KZ"
+  },
+  {
+    "language": "Kinyarwanda",
+    "tag": "rw-RW"
+  },
+  {
+    "language": "KiSwahili",
+    "tag": "sw-KE"
+  },
+  {
+    "language": "Konkani",
+    "tag": "kok-IN"
+  },
+  {
+    "language": "Korean",
+    "tag": "ko-KR"
+  },
+  {
+    "language": "Kyrgyz",
+    "tag": "ky-KG"
+  },
+  {
+    "language": "Latvian",
+    "tag": "lv-LV"
+  },
+  {
+    "language": "Lithuanian",
+    "tag": "lt-LT"
+  },
+  {
+    "language": "Luxembourgish",
+    "tag": "lb-LU"
+  },
+  {
+    "language": "Macedonian (North Macedonia)",
+    "tag": "mk-MK"
+  },
+  {
+    "language": "Malay (Latin)",
+    "tag": "ms-MY"
+  },
+  {
+    "language": "Malayalam",
+    "tag": "ml-IN"
+  },
+  {
+    "language": "Maltese",
+    "tag": "mt-MT"
+  },
+  {
+    "language": "Maori",
+    "tag": "mi-NZ"
+  },
+  {
+    "language": "Marathi",
+    "tag": "mr-IN"
+  },
+  {
+    "language": "Nepali",
+    "tag": "ne-NP"
+  },
+  {
+    "language": "Norwegian Bokmål",
+    "tag": "nb-NO"
+  },
+  {
+    "language": "Norwegian Nynorsk",
+    "tag": "nn-NO"
+  },
+  {
+    "language": "Odia",
+    "tag": "or-IN"
+  },
+  {
+    "language": "Pashto",
+    "tag": "ps-AF"
+  },
+  {
+    "language": "Persian",
+    "tag": "fa-IR"
+  },
+  {
+    "language": "Polish",
+    "tag": "pl-PL"
+  },
+  {
+    "language": "Portuguese (Portugal)",
+    "tag": "pt-PT"
+  },
+  {
+    "language": "Portuguese (Brazil)",
+    "tag": "pt-BR"
+  },
+  {
+    "language": "Punjabi (Gurmukhi)",
+    "tag": "pa-IN"
+  },
+  {
+    "language": "Romanian",
+    "tag": "ro-RO"
+  },
+  {
+    "language": "Romansh",
+    "tag": "rm-CH"
+  },
+  {
+    "language": "Russian",
+    "tag": "ru-RU"
+  },
+  {
+    "language": "Scottish Gaelic",
+    "tag": "gd-GB"
+  },
+  {
+    "language": "Serbian (Cyrillic, Serbia)",
+    "tag": "sr-cyrl-RS"
+  },
+  {
+    "language": "Serbian (Latin, Serbia)",
+    "tag": "sr-latn-RS"
+  },
+  {
+    "language": "Serbian (Cyrillic, Bosnia & Herzegovina)",
+    "tag": "sr-cyrl-BA"
+  },
+  {
+    "language": "Sesotho sa Leboa",
+    "tag": "nso-ZA"
+  },
+  {
+    "language": "Setswana",
+    "tag": "tn-ZA"
+  },
+  {
+    "language": "Sinhala",
+    "tag": "si-LK"
+  },
+  {
+    "language": "Slovak",
+    "tag": "sk-SK"
+  },
+  {
+    "language": "Slovenian",
+    "tag": "sl-SI"
+  },
+  {
+    "language": "Spanish",
+    "tag": "es-ES"
+  },
+  {
+    "language": "Swedish",
+    "tag": "sv-SE"
+  },
+  {
+    "language": "Tamil",
+    "tag": "ta-IN"
+  },
+  {
+    "language": "Tatar (Cyrillic)",
+    "tag": "tt-RU"
+  },
+  {
+    "language": "Telugu",
+    "tag": "te-IN"
+  },
+  {
+    "language": "Thai",
+    "tag": "th-TH"
+  },
+  {
+    "language": "Turkish",
+    "tag": "tr-TR"
+  },
+  {
+    "language": "Ukrainian",
+    "tag": "uk-UA"
+  },
+  {
+    "language": "Urdu",
+    "tag": "ur-PK"
+  },
+  {
+    "language": "Uzbek (Latin)",
+    "tag": "uz-Latn-UZ"
+  },
+  {
+    "language": "Vietnamese",
+    "tag": "vi-VN"
+  },
+  {
+    "language": "Welsh",
+    "tag": "cy-GB"
+  },
+  {
+    "language": "Wolof",
+    "tag": "wo-SN"
+  },
+  {
+    "language": "Yoruba",
+    "tag": "yo-NG"
+  }
+]

@@ -22,8 +22,8 @@ import { CippApiResults } from './CippApiResults'
 import { ApiGetCall, ApiPostCall } from '../../api/ApiCall'
 import { CippAppPackageFields } from './CippAppPackageFields'
 import { CippMacAppPackageFields } from './CippMacAppPackageFields'
-import languageList from '../../data/languageList.json'
 import edgeLanguageList from '../../data/edgeLanguageList.json'
+import officeLanguageList from '../../data/officeLanguageList.json'
 
 const appTypeLabels = {
   mspApp: 'MSP Vendor App',
@@ -820,7 +820,7 @@ export const CippAppTemplateDrawer = ({
                 type="autoComplete"
                 label="Languages"
                 name="languages"
-                options={languageList.map(({ language, tag }) => ({
+                options={officeLanguageList.map(({ language, tag }) => ({
                   value: tag,
                   label: `${language} (${tag})`,
                 }))}
