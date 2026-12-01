@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Card, Chip, Skeleton, Stack, SvgIcon, Tooltip, Typography } from '@mui/material'
 import { CippIcons } from '../../utils/icon-registry'
 import { Box } from '@mui/system'
@@ -22,8 +23,9 @@ const toGb = (sizeInMB) => Math.round((Number(sizeInMB) / 1024) * 100) / 100
 
 /**
  * Slim tenant-wide SharePoint storage bar, ported from the "SharePoint Quota" donut on the
- * classic (v1) dashboard. Reads the SPO admin StorageQuotas API, so it is unaffected by the
- * usage-report anonymization that can blank out the per-site columns in the table below.
+ * classic (v1) dashboard. The figures come from the SPO admin StorageQuotas API (read from the
+ * report cache, or directly when `live` is set), so they are unaffected by the usage-report
+ * anonymization that can blank out the per-site columns in the table below.
  *
  * The totals are tenant-wide: on a Multi-Geo tenant the endpoint sums used storage across
  * every geo location against the shared tenant pool. A per-geo chip row is added when there
@@ -32,20 +34,36 @@ const toGb = (sizeInMB) => Math.round((Number(sizeInMB) / 1024) * 100) / 100
  * On AllTenants it renders a per-tenant table from the report cache instead.
  * Renders nothing for a user without the Sharepoint.Admin read permission the endpoint requires.
  */
-export const CippSharePointQuotaCard = () => {
+export const CippSharePointQuotaCard = ({ live = false, refreshCount = 0 }) => {
   const currentTenant = useSettings().currentTenant
   const { checkPermissions } = usePermissions()
   const canReadQuota = checkPermissions(['Sharepoint.Admin.Read', 'Sharepoint.Admin.ReadWrite'])
   const isAllTenants = isMultiTenant(currentTenant)
   const enabled = !!currentTenant && canReadQuota
+  // AllTenants and tenant groups only exist in the report cache.
+  const useLive = live && !isAllTenants
+  // A bump of refreshCount (sync finished, table refreshed) reloads the bar once, and only that
+  // one request skips the response cache, which would otherwise answer with the old figure.
+  const [handledRefresh, setHandledRefresh] = useState(refreshCount)
+  const skipResponseCache = refreshCount !== handledRefresh
 
   const quota = ApiGetCall({
     url: '/api/ListSharepointQuota',
-    data: { ...tenantScope(currentTenant) },
-    // Same key the v1 dashboard uses, so the two share a single fetch.
-    queryKey: `${currentTenant}-ListSharepointQuota`,
+    data: {
+      ...tenantScope(currentTenant),
+      ...(useLive ? { live: true } : {}),
+      ...(skipResponseCache ? { InvalidateCIPPCache: true } : {}),
+    },
+    // Cached mode keeps the key the v1 dashboard uses, so the two share a single fetch.
+    queryKey: `${currentTenant}-ListSharepointQuota${useLive ? '-live' : ''}`,
     waiting: enabled,
   })
+
+  const refetchQuota = quota.refetch
+  useEffect(() => {
+    if (!skipResponseCache || !enabled) return
+    refetchQuota().finally(() => setHandledRefresh(refreshCount))
+  }, [skipResponseCache, refreshCount, enabled, refetchQuota])
 
   if (!enabled) return null
 
