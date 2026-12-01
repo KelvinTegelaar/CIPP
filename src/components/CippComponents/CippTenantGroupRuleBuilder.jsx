@@ -202,7 +202,7 @@ const CippTenantGroupRuleBuilder = ({ formControl, name = "dynamicRules" }) => {
                   placeholder="Select value"
                   multiple={false}
                   api={{
-                    url: "/api/ListMailProviders",
+                    url: "/api/ListMailProviders?includeUnknown=true",
                     labelField: "Name",
                     valueField: "Name",
                     queryKey: "ListMailProviders",
