@@ -1259,7 +1259,12 @@
   {
     "name": "standards.FormsPhishingProtection",
     "cat": "Global Standards",
-    "tag": ["CIS M365 7.0.0 (1.3.5)", "Security", "PhishingProtection"],
+    "tag": [
+      "CIS M365 7.0.0 (1.3.5)",
+      "Security",
+      "PhishingProtection",
+      "forms_phishing_protection"
+    ],
     "appliesToTest": ["CIS_1_3_5"],
     "helpText": "Enables internal phishing protection for Microsoft Forms to help prevent malicious forms from being created and shared within the organization. This feature scans forms created by internal users for potential phishing content and suspicious patterns.",
     "docsDescription": "Enables internal phishing protection for Microsoft Forms by setting the isInOrgFormsPhishingScanEnabled property to true. This security feature helps protect organizations from internal phishing attacks through Microsoft Forms by automatically scanning forms created by internal users for potential malicious content, suspicious links, and phishing patterns. When enabled, Forms will analyze form content and block or flag potentially dangerous forms before they can be shared within the organization.",
@@ -1359,7 +1364,11 @@
   {
     "name": "standards.CustomBannedPasswordList",
     "cat": "Entra (AAD) Standards",
-    "tag": ["CIS M365 7.0.0 (5.2.3.2)", "SMB1001 (2.1)"],
+    "tag": [
+      "CIS M365 7.0.0 (5.2.3.2)",
+      "SMB1001 (2.1)",
+      "aad_custom_banned_passwords"
+    ],
     "appliesToTest": [
       "CIS_5_2_3_2",
       "EIDSCAPR03",
@@ -1468,7 +1477,8 @@
       "EIDSCA.CR03",
       "EIDSCA.CR04",
       "Essential 8 (1507)",
-      "NIST CSF 2.0 (PR.AA-05)"
+      "NIST CSF 2.0 (PR.AA-05)",
+      "aad_admin_consent_workflow"
     ],
     "appliesToTest": [
       "CIS_5_1_5_2",
@@ -1639,7 +1649,8 @@
       "EIDSCA.AP10",
       "Essential 8 (1175)",
       "NIST CSF 2.0 (PR.AA-05)",
-      "SMB1001 (2.8)"
+      "SMB1001 (2.8)",
+      "aad_third_party_apps"
     ],
     "appliesToTest": ["CIS_5_1_2_2", "EIDSCAAP10", "SMB1001_2_8", "ZTNA21807"],
     "helpText": "Disables the ability for users to create App registrations in the tenant.",
@@ -1961,7 +1972,13 @@
   {
     "name": "standards.SecurityDefaults",
     "cat": "Entra (AAD) Standards",
-    "tag": ["CISA (MS.AAD.11.1v1)", "SMB1001 (2.5)", "SMB1001 (2.6)", "SMB1001 (2.9)"],
+    "tag": [
+      "CISA (MS.AAD.11.1v1)",
+      "SMB1001 (2.5)",
+      "SMB1001 (2.6)",
+      "SMB1001 (2.9)",
+      "BlockLegacyAuthentication"
+    ],
     "appliesToTest": ["SMB1001_2_5", "SMB1001_2_6", "SMB1001_2_9"],
     "helpText": "Enables security defaults for the tenant, for newer tenants this is enabled by default. Do not enable this feature if you use Conditional Access.",
     "docsDescription": "Enables SD for the tenant, which disables all forms of basic authentication and enforces users to configure MFA. Users are only prompted for MFA when a logon is considered 'suspect' by Microsoft.",
@@ -2115,7 +2132,9 @@
       "NIST CSF 2.0 (PR.AA-03)",
       "SMB1001 (2.5)",
       "SMB1001 (2.6)",
-      "SMB1001 (2.9)"
+      "SMB1001 (2.9)",
+      "MFARegistrationV2",
+      "AdminMFAV2"
     ],
     "appliesToTest": [
       "SMB1001_2_5",
@@ -2269,7 +2288,7 @@
   {
     "name": "standards.OutBoundSpamAlert",
     "cat": "Exchange Standards",
-    "tag": ["CIS M365 7.0.0 (2.1.6)"],
+    "tag": ["CIS M365 7.0.0 (2.1.6)", "mdo_spam_notifications_only_for_admins"],
     "appliesToTest": ["CIS_2_1_6"],
     "helpText": "Set the Outbound Spam Alert e-mail address",
     "docsDescription": "Sets the e-mail address to which outbound spam alerts are sent.",
@@ -3059,7 +3078,13 @@
   {
     "name": "standards.EXOOutboundSpamLimits",
     "cat": "Exchange Standards",
-    "tag": ["CIS M365 7.0.0 (2.1.15)"],
+    "tag": [
+      "CIS M365 7.0.0 (2.1.15)",
+      "mdo_recipientexternallimitperhour",
+      "mdo_recipientinternallimitperhour",
+      "mdo_recipientlimitperday",
+      "mdo_thresholdreachedaction"
+    ],
     "appliesToTest": ["CIS_2_1_15", "ORCA103"],
     "helpText": "Configures the outbound spam recipient limits (external per hour, internal per hour, per day) and the action to take when a limit is reached. The 'Set Outbound Spam Alert e-mail' standard is recommended to configure together with this one. ",
     "docsDescription": "Configures the Exchange Online outbound spam recipient limits for external per hour, internal per hour, and per day, along with the action to take (e.g., BlockUser, Alert) when these limits are exceeded. This helps prevent abuse and manage email flow. Microsoft's recommendations can be found [here.](https://learn.microsoft.com/en-us/defender-office-365/recommended-settings-for-eop-and-office365#eop-outbound-spam-policy-settings) The 'Set Outbound Spam Alert e-mail' standard is recommended to configure together with this one.",
@@ -3833,15 +3858,20 @@
     "name": "standards.AntiPhishPolicy",
     "cat": "Defender Standards",
     "tag": [
-      "mdo_safeattachments",
-      "mdo_highconfidencespamaction",
-      "mdo_highconfidencephishaction",
-      "mdo_phisspamacation",
-      "mdo_spam_notifications_only_for_admins",
       "mdo_antiphishingpolicies",
       "mdo_phishthresholdlevel",
+      "mdo_similaruserssafetytips",
+      "mdo_similardomainssafetytips",
+      "mdo_unusualcharacterssafetytips",
       "CIS M365 7.0.0 (2.1.7)",
-      "NIST CSF 2.0 (DE.CM-09)"
+      "NIST CSF 2.0 (DE.CM-09)",
+      "mdo_enablemailboxintelligence",
+      "mdo_mailboxintelligenceprotection",
+      "mdo_mailboxintelligenceprotectionaction",
+      "mdo_targetedusersprotection",
+      "mdo_enabledomainstoprotect",
+      "mdo_targeteduserprotectionaction",
+      "mdo_targeteddomainprotectionaction"
     ],
     "appliesToTest": [
       "CIS_2_1_7",
@@ -4026,10 +4056,9 @@
     "cat": "Defender Standards",
     "tag": [
       "CIS M365 7.0.0 (2.1.4)",
-      "mdo_safedocuments",
-      "mdo_commonattachmentsfilter",
       "mdo_safeattachmentpolicy",
-      "NIST CSF 2.0 (DE.CM-09)"
+      "NIST CSF 2.0 (DE.CM-09)",
+      "mdo_safeattachments"
     ],
     "appliesToTest": ["CIS_2_1_4", "ORCA227", "ORCA124"],
     "helpText": "This creates a Safe Attachment policy",
@@ -4097,7 +4126,12 @@
   {
     "name": "standards.AtpPolicyForO365",
     "cat": "Defender Standards",
-    "tag": ["CIS M365 7.0.0 (2.1.5)", "NIST CSF 2.0 (DE.CM-09)"],
+    "tag": [
+      "CIS M365 7.0.0 (2.1.5)",
+      "NIST CSF 2.0 (DE.CM-09)",
+      "mdo_atpprotection",
+      "mdo_safedocuments"
+    ],
     "appliesToTest": ["CIS_2_1_5", "ORCA225", "ORCA158", "ORCA234"],
     "helpText": "This creates a Atp policy that enables Defender for Office 365 for SharePoint, OneDrive and Microsoft Teams.",
     "addedComponent": [
@@ -4184,10 +4218,9 @@
       "CIS M365 7.0.0 (2.1.2)",
       "CIS M365 7.0.0 (2.1.3)",
       "CIS M365 7.0.0 (2.1.11)",
-      "mdo_zapspam",
-      "mdo_zapphish",
       "mdo_zapmalware",
-      "NIST CSF 2.0 (DE.CM-09)"
+      "NIST CSF 2.0 (DE.CM-09)",
+      "mdo_commonattachmentsfilter"
     ],
     "appliesToTest": [
       "CISAMSEXO101",
@@ -4330,7 +4363,17 @@
   {
     "name": "standards.SpamFilterPolicy",
     "cat": "Defender Standards",
-    "tag": [],
+    "tag": [
+      "mdo_spamaction",
+      "mdo_highconfidencespamaction",
+      "mdo_bulkspamaction",
+      "mdo_phisspamacation",
+      "mdo_highconfidencephishaction",
+      "mdo_bulkthreshold",
+      "mdo_quarantineretentionperiod",
+      "mdo_zapspam",
+      "mdo_zapphish"
+    ],
     "appliesToTest": [
       "CISAMSEXO141",
       "CISAMSEXO142",
@@ -5898,7 +5941,12 @@
   {
     "name": "standards.DisableReshare",
     "cat": "SharePoint Standards",
-    "tag": ["CIS M365 7.0.0 (7.2.5)", "CISA (MS.AAD.14.2v1)", "CISA (MS.SPO.1.2v1)"],
+    "tag": [
+      "CIS M365 7.0.0 (7.2.5)",
+      "CISA (MS.AAD.14.2v1)",
+      "CISA (MS.SPO.1.2v1)",
+      "spo_external_users_sharing"
+    ],
     "appliesToTest": ["CIS_7_2_5"],
     "helpText": "Disables the ability for external users to share files they don't own. Sharing links can only be made for People with existing access",
     "docsDescription": "Disables the ability for external users to share files they don't own. Sharing links can only be made for People with existing access. This is a tenant wide setting and overrules any settings set on the site level",
@@ -6026,7 +6074,12 @@
   {
     "name": "standards.sharingDomainRestriction",
     "cat": "SharePoint Standards",
-    "tag": ["CIS M365 7.0.0 (7.2.6)", "CISA (MS.AAD.14.3v1)", "CISA (MS.SPO.1.3v1)"],
+    "tag": [
+      "CIS M365 7.0.0 (7.2.6)",
+      "CISA (MS.AAD.14.3v1)",
+      "CISA (MS.SPO.1.3v1)",
+      "spo_external_sharing_managed"
+    ],
     "appliesToTest": ["CIS_7_2_6"],
     "helpText": "Restricts sharing to only users with the specified domain. This is useful for organizations that only want to share with their own domain.",
     "executiveText": "Controls which external domains employees can share files with, enabling secure collaboration with trusted partners while blocking sharing with unauthorized organizations. This targeted approach maintains necessary business relationships while preventing data exposure to unknown entities.",
@@ -8602,7 +8655,10 @@
   {
     "name": "standards.EnforcePrivateGroups",
     "cat": "Entra (AAD) Standards",
-    "tag": ["CIS M365 7.0.0 (1.2.1)"],
+    "tag": [
+      "CIS M365 7.0.0 (1.2.1)",
+      "aad_managed_approved_public_groups_only"
+    ],
     "appliesToTest": ["CIS_1_2_1"],
     "helpText": "Sets all public Microsoft 365 groups to private automatically. Groups can be excluded by display name keyword.",
     "docsDescription": "Ensures only organisation-managed or approved public groups exist by automatically switching public Microsoft 365 (Unified) groups to private visibility. Groups whose display name matches any of the configured exclusion keywords are left unchanged. This aligns with CIS M365 7.0.0 benchmark control 1.2.1.",
@@ -8636,7 +8692,7 @@
   {
     "name": "standards.EmptyFilterIPAllowList",
     "cat": "Defender Standards",
-    "tag": ["CIS M365 7.0.0 (2.1.12)"],
+    "tag": ["CIS M365 7.0.0 (2.1.12)", "mdo_connectionfilter"],
     "appliesToTest": ["CIS_2_1_12"],
     "helpText": "Ensures the connection filter IP allow list is not used. IPs on this list bypass spam, spoof, and authentication checks.",
     "docsDescription": "IPs on the connection filter allow list bypass spam, spoof, and authentication checks. CIS recommends keeping this list empty to ensure all inbound email is properly scanned. This standard checks that the IPAllowList on the Default hosted connection filter policy is empty and can remediate by clearing it.",
@@ -9035,7 +9091,11 @@
   {
     "name": "standards.SmartLockout",
     "cat": "Entra (AAD) Standards",
-    "tag": ["CIS M365 7.0.0 (5.2.3.8)", "CIS M365 7.0.0 (5.2.3.9)"],
+    "tag": [
+      "CIS M365 7.0.0 (5.2.3.8)",
+      "CIS M365 7.0.0 (5.2.3.9)",
+      "aad_password_protection"
+    ],
     "appliesToTest": ["CIS_5_2_3_8", "CIS_5_2_3_9", "ZTNA21849", "ZTNA21850", "EIDSCAPR01", "EIDSCAPR02", "EIDSCAPR05", "EIDSCAPR06", "CIS_5_2_3_3"],
     "helpText": "**Requires Entra ID P1.** Configures the Entra ID Smart Lockout settings including lockout duration, lockout threshold, and on-premises integration mode.",
     "docsDescription": "Configures the Entra ID Smart Lockout policy which protects against brute-force password attacks. Smart Lockout locks out bad actors who try to guess user passwords or use brute-force methods. It recognizes sign-ins from valid users and treats them differently from attackers. Settings include lockout duration (seconds), lockout threshold (failed attempts before lockout), and on-premises password protection mode (Audit or Enforce).",
