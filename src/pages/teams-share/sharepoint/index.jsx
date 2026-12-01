@@ -574,6 +574,7 @@ const Page = () => {
       url: '/api/DeleteSharepointSite',
       data: {
         SiteId: 'siteId',
+        SiteUrl: 'webUrl',
       },
       confirmText:
         'Are you sure you want to delete this SharePoint site? Deleted sites can be restored from the Deleted Sites page for 93 days.',
