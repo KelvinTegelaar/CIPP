@@ -139,6 +139,11 @@ export const nativeMenuItems = [
             path: '/identity/reports/group-usage',
             permissions: ['Identity.Group.*'],
           },
+          {
+            title: 'Privileged Access Report',
+            path: '/identity/reports/privileged-access',
+            permissions: ['Identity.Role.*'],
+          },
         ],
       },
     ],
