@@ -2,12 +2,27 @@ import { Layout as DashboardLayout } from "../../../../layouts/index";
 import { CippIcons } from "../../../../utils/icon-registry"
 import { CippTablePage } from "../../../../components/CippComponents/CippTablePage.jsx";
 import { CippAddConnectorDrawer } from "../../../../components/CippComponents/CippAddConnectorDrawer";
+import { CippConnectorDrawer } from "../../../../components/CippComponents/CippConnectorDrawer";
 
 const Page = () => {
   const pageTitle = "Connector List";
   const cardButtonPermissions = ["Exchange.Connector.ReadWrite"];
 
   const actions = [
+    {
+      label: "Edit Connector",
+      icon: <CippIcons.Edit />,
+      multiPost: false,
+      hideBulk: true,
+      customComponent: (row, { drawerVisible, setDrawerVisible }) => (
+        <CippConnectorDrawer
+          rowAction
+          connector={row}
+          drawerVisible={drawerVisible}
+          setDrawerVisible={setDrawerVisible}
+        />
+      ),
+    },
     {
       label: "Create template based on connector",
       type: "POST",
@@ -100,7 +115,15 @@ const Page = () => {
       offCanvas={offCanvas}
       filters={filters}
       simpleColumns={simpleColumns}
-      cardButton={<CippAddConnectorDrawer requiredPermissions={cardButtonPermissions} />}
+      cardButton={
+        <>
+          <CippConnectorDrawer requiredPermissions={cardButtonPermissions} />
+          <CippAddConnectorDrawer
+            buttonText="Deploy Template"
+            requiredPermissions={cardButtonPermissions}
+          />
+        </>
+      }
     />
   );
 };

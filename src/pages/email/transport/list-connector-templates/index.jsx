@@ -3,6 +3,7 @@ import { CippIcons } from "../../../../utils/icon-registry"
 import { CippTablePage } from "../../../../components/CippComponents/CippTablePage.jsx";
 import ConnectorTemplateDetails from "../../../../components/CippComponents/ConnectorTemplateDetails";
 import { CippAddConnectorDrawer } from "../../../../components/CippComponents/CippAddConnectorDrawer";
+import { CippConnectorDrawer } from "../../../../components/CippComponents/CippConnectorDrawer";
 import { ApiGetCall } from "../../../../api/ApiCall";
 
 const Page = () => {
@@ -15,6 +16,21 @@ const Page = () => {
     refetchOnReconnect: false,
   });
   const actions = [
+    {
+      label: "Edit Template",
+      icon: <CippIcons.Edit />,
+      multiPost: false,
+      hideBulk: true,
+      customComponent: (row, { drawerVisible, setDrawerVisible }) => (
+        <CippConnectorDrawer
+          rowAction
+          templateMode
+          template={row}
+          drawerVisible={drawerVisible}
+          setDrawerVisible={setDrawerVisible}
+        />
+      ),
+    },
     {
       label: "Save to GitHub",
       type: "POST",
@@ -87,7 +103,19 @@ const Page = () => {
       actions={actions}
       offCanvas={offCanvas}
       simpleColumns={simpleColumns}
-      cardButton={<CippAddConnectorDrawer requiredPermissions={cardButtonPermissions} />}
+      cardButton={
+        <>
+          <CippConnectorDrawer
+            templateMode
+            buttonText="Add Template"
+            requiredPermissions={cardButtonPermissions}
+          />
+          <CippAddConnectorDrawer
+            buttonText="Deploy Template"
+            requiredPermissions={cardButtonPermissions}
+          />
+        </>
+      }
     />
   );
 };

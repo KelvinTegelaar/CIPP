@@ -25,7 +25,6 @@ import get from "lodash/get";
 import dynamic from "next/dynamic";
 import { CippDataTable } from "../CippTable/CippDataTable";
 import React from "react";
-import { Stack } from "@mui/system";
 import countryList from "../../data/countryList";
 import languageList from "../../data/languageList";
 import GDAPRoles from "../../data/GDAPRoles";
@@ -579,18 +578,14 @@ export const CippFormComponent = (props) => {
       return (
         <>
           <FormControl>
-            <FormLabel>
-              <Stack>
-                {label}
-                {helperText && (
-                  <Typography variant="subtitle3" sx={{
-                    color: "text.secondary"
-                  }}>
-                    {helperText}
-                  </Typography>
-                )}
-              </Stack>
-            </FormLabel>
+            <FormLabel>{label}</FormLabel>
+            {helperText && (
+              <Typography variant="subtitle3" sx={{
+                color: "text.secondary"
+              }}>
+                {helperText}
+              </Typography>
+            )}
             <Controller
               name={convertedName}
               control={formControl.control}
