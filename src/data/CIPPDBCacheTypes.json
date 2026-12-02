@@ -311,6 +311,11 @@
     "description": "Exchange Online sharing policies"
   },
   {
+    "type": "ExoOrganizationRelationship",
+    "friendlyName": "Exchange Organization Relationship",
+    "description": "Exchange Online organization relationships (cross-tenant free/busy and MailTips)"
+  },
+  {
     "type": "ExoAdminAuditLogConfig",
     "friendlyName": "Exchange Admin Audit Log Config",
     "description": "Exchange Online admin audit log configuration"
