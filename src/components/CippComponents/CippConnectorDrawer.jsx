@@ -282,6 +282,9 @@ export const CippConnectorDrawer = ({
       helperText,
       multiple: true,
       creatable: true,
+      // No preset options: type a value and press Enter.
+      freeSolo: true,
+      placeholder: 'Type a value and press Enter',
       options: [],
     })
   const switchField = (name, label, helperText) =>
@@ -440,7 +443,7 @@ export const CippConnectorDrawer = ({
             {listField(
               'TrustedOrganizations',
               'Trusted Microsoft 365 organisations (optional)',
-              'Initial domains (e.g. contoso.onmicrosoft.com) of other Microsoft 365 organisations to trust as mail sources, for example after a merger.'
+              'Initial domains (e.g. contoso.onmicrosoft.com) of other Microsoft 365 organisations to trust as mail sources, for example after a merger. Exchange then clears the sender IP addresses and requires TLS on this connector.'
             )}
 
             {heading('Enhanced Filtering')}
@@ -477,7 +480,7 @@ export const CippConnectorDrawer = ({
               {listField(
                 'EFSkipIPs',
                 'IP addresses to skip',
-                "The filtering service's IP addresses or ranges (e.g. 192.168.1.1, 192.168.0.1-192.168.0.254 or 192.168.3.0/24)."
+                "The filtering service's IPv4 or IPv6 addresses, as single addresses or CIDR ranges (e.g. 192.168.1.1 or 192.168.3.0/24)."
               )}
             </CippFormCondition>
             <CippFormCondition
