@@ -81,6 +81,13 @@ const Page = () => {
       title="Mailbox Client Access Settings"
       apiUrl="/api/ListMailboxCAS"
       actions={actions}
+      filters={[
+        {
+          filterName: 'SMTP Client Authentication enabled',
+          value: [{ id: 'SmtpClientAuthenticationDisabled', value: 'No' }],
+          type: 'column',
+        },
+      ]}
       simpleColumns={[
         'DisplayName',
         'PrimarySmtpAddress',
