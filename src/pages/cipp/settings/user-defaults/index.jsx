@@ -10,6 +10,7 @@ import { CippIcons } from '../../../../utils/icon-registry'
 import { CippPropertyListCard } from '../../../../components/CippCards/CippPropertyListCard'
 import CippFormComponent from '../../../../components/CippComponents/CippFormComponent'
 import { CippSettingsSideBar } from '../../../../components/CippComponents/CippSettingsSideBar'
+import { CippOrgBookmarkSettings } from '../../../../components/CippSettings/CippOrgBookmarkSettings'
 import { CippOffboardingDefaultSettings } from '../../../../components/CippComponents/CippOffboardingDefaultSettings'
 import {
   CippGeneralPreferences,
@@ -74,6 +75,7 @@ const Page = () => {
                       formControl={formControl}
                       orgMode
                     />
+                    <CippOrgBookmarkSettings />
                     <CippOffboardingDefaultSettings formControl={formControl} />
                   </Stack>
                 </Grid>

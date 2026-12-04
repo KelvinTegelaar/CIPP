@@ -26,10 +26,10 @@ export const SideNavItem = (props) => {
   const [open, setOpen] = useState(openImmediately);
   const [hovered, setHovered] = useState(false);
   const itemRef = useRef(null);
-  const { isBookmarked: isPathBookmarked, toggleBookmark } = useUserBookmarks();
+  const { isBookmarked: isPathBookmarked, isOrgBookmark, toggleBookmark } = useUserBookmarks();
   const settings = useSettings();
   const compactNav = settings.compactNav ?? false;
-  const isBookmarked = isPathBookmarked(path);
+  const isBookmarked = isOrgBookmark(path) || isPathBookmarked(path);
 
   // useState only reads openImmediately on mount, client-side navigation (Ctrl+K, breadcrumbs)
   // keeps the nav mounted, so expand the section when the route moves into it. Never auto-closes.
