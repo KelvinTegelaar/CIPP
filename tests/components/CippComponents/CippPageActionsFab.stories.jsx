@@ -86,8 +86,18 @@ export const RestackedCardButton = {
     })
 
     await step('children are restacked to full width', async () => {
-      const addButton = body.getByRole('button', { name: 'Add User' })
-      expect(window.getComputedStyle(addButton).justifyContent).toBe('flex-start')
+      // Measured, not read from computed style: Chromium's keyword for justify-content
+      // changed between releases.
+      const addButton = body.getByRole('button', { name: 'Add User' }).getBoundingClientRect()
+      const bulkButton = body.getByRole('button', { name: 'Bulk Add' }).getBoundingClientRect()
+      const row = body
+        .getByRole('button', { name: 'Add User' })
+        .parentElement.getBoundingClientRect()
+      const icon = body.getByTestId('AddIcon').getBoundingClientRect()
+
+      expect(Math.abs(addButton.width - row.width)).toBeLessThan(1)
+      expect(bulkButton.top).toBeGreaterThan(addButton.top)
+      expect(icon.left - addButton.left).toBeLessThan(40)
     })
 
     await step('tapping an action closes the sheet', async () => {
