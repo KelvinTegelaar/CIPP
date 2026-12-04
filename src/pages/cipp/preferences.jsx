@@ -3,10 +3,16 @@ import { Alert, Box, Button, Container, Stack, Tooltip } from "@mui/material";
 import { Grid } from "@mui/system";
 import { Layout as DashboardLayout } from "../../layouts/index";
 import { CippPropertyListCard } from "../../components/CippCards/CippPropertyListCard";
-import CippFormComponent from "../../components/CippComponents/CippFormComponent";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { useSettings } from "../../hooks/use-settings";
-import countryList from "../../data/countryList.json";
+import {
+  CippGeneralPreferences,
+  CippLockedSetting,
+  CippNavigationPreferences,
+  CippPortalLinkPreferences,
+  builtInDefaults,
+  defaultPortalLinks,
+} from "../../components/CippSettings/CippUserSettingsFields";
 import { CippSettingsSideBar } from "../../components/CippComponents/CippSettingsSideBar";
 import CippDevOptions from "../../components/CippComponents/CippDevOptions";
 import { CippOffboardingDefaultSettings } from "../../components/CippComponents/CippOffboardingDefaultSettings";
@@ -102,230 +108,38 @@ const PushDevicesCard = () => {
 
 const Page = () => {
   const settings = useSettings();
-  const [initialUserType, setInitialUserType] = useState(null);
-
-  // Default portal links configuration
-  const defaultPortalLinks = {
-    M365_Portal: true,
-    Exchange_Portal: true,
-    Entra_Portal: true,
-    Teams_Portal: true,
-    Azure_Portal: true,
-    Intune_Portal: true,
-    SharePoint_Admin: true,
-    Security_Portal: true,
-    Compliance_Portal: true,
-    Power_Platform_Portal: true,
-    Power_BI_Portal: true,
-    Login_Hint: false,
-  };
 
   const auth = ApiGetCall({
     url: "/api/me",
     queryKey: "authmecipp",
   });
 
-  // Test suites for the default Home page suite selector (shared cache with the dashboard)
-  const reportsApi = ApiGetCall({
-    url: "/api/ListTestReports",
-    queryKey: "ListTestReports",
+  const userSettings = ApiGetCall({
+    url: "/api/ListUserSettings",
+    queryKey: "userSettings",
   });
-
-  const cleanedSettings = { ...settings };
-
-  if (cleanedSettings.offboardingDefaults?.keepCopy) {
-    delete cleanedSettings.offboardingDefaults.keepCopy;
-    settings.handleUpdate(cleanedSettings);
-  }
-
-  // Determine if we have user-specific settings and set initial user type
-  useEffect(() => {
-    if (cleanedSettings && auth.data?.clientPrincipal?.userDetails && initialUserType === null) {
-      const hasUserSpecificSettings =
-        cleanedSettings.UserSpecificSettings &&
-        Object.keys(cleanedSettings.UserSpecificSettings).length > 0;
-
-      setInitialUserType(hasUserSpecificSettings ? "currentUser" : "allUsers");
-    }
-  }, [cleanedSettings, auth.data?.clientPrincipal?.userDetails, initialUserType]);
-
-  // Set default portal links if they don't exist at global level
-  if (!cleanedSettings.portalLinks) {
-    cleanedSettings.portalLinks = defaultPortalLinks;
-  }
-
-  // Determine initial portal links based on user type
-  const getInitialPortalLinks = () => {
-    if (initialUserType === "currentUser" && cleanedSettings.UserSpecificSettings?.portalLinks) {
-      // Merge with defaults to ensure all keys exist
-      return { ...defaultPortalLinks, ...cleanedSettings.UserSpecificSettings.portalLinks };
-    }
-
-    // Use global settings or defaults
-    return { ...defaultPortalLinks, ...cleanedSettings.portalLinks };
-  };
-
-  // Set up initial form values with proper user selector default
-  const initialFormValues = {
-    ...cleanedSettings,
-    user:
-      initialUserType === "currentUser"
-        ? {
-            label: "Current User",
-            value: auth.data?.clientPrincipal?.userDetails || "currentUser",
-          }
-        : {
-            label: "All Users",
-            value: "allUsers",
-          },
-    portalLinks: getInitialPortalLinks(),
-  };
+  const locked = userSettings.data?.enforcedSettings ?? [];
 
   const formcontrol = useForm({
     mode: "onChange",
-    defaultValues: initialFormValues,
+    defaultValues: { ...settings, portalLinks: { ...defaultPortalLinks, ...settings.portalLinks } },
   });
 
-  // Watch the user selector to determine which settings to show
-  const selectedUser = useWatch({
-    control: formcontrol.control,
-    name: "user",
-  });
-
-  // Update form when initial user type is determined
+  // The server decides the effective values: reload the form whenever it answers
   useEffect(() => {
-    if (initialUserType !== null && auth.data?.clientPrincipal?.userDetails) {
-      const userValue =
-        initialUserType === "currentUser"
-          ? {
-              label: "Current User",
-              value: auth.data.clientPrincipal.userDetails,
-            }
-          : {
-              label: "All Users",
-              value: "allUsers",
-            };
+    if (!userSettings.data) return;
+    const { offboardingDefaults, ...serverSettings } = userSettings.data;
+    const { keepCopy: _keepCopy, user: _user, ...cleanOffboarding } = offboardingDefaults ?? {};
+    formcontrol.reset({
+      tableViewMode: settings.tableViewMode,
+      ...builtInDefaults,
+      ...serverSettings,
+      offboardingDefaults: cleanOffboarding,
+      portalLinks: { Login_Hint: false, ...defaultPortalLinks, ...serverSettings.portalLinks },
+    });
+  }, [userSettings.dataUpdatedAt]);
 
-      const newFormValues = {
-        ...cleanedSettings,
-        user: userValue,
-        portalLinks: getInitialPortalLinks(),
-      };
-
-      // Reset the entire form with new values
-      formcontrol.reset(newFormValues);
-    }
-  }, [initialUserType, auth.data?.clientPrincipal?.userDetails]);
-
-  // Handle switching between user types
-  useEffect(() => {
-    if (selectedUser?.value && initialUserType !== null) {
-      const getPortalLinksForUserType = () => {
-        if (selectedUser.value === "allUsers") {
-          // Show global settings (root level)
-          return { ...defaultPortalLinks, ...cleanedSettings.portalLinks };
-        } else {
-          // Show user-specific settings if they exist, otherwise show global settings
-          const userSpecificLinks = cleanedSettings.UserSpecificSettings?.portalLinks;
-          const globalLinks = cleanedSettings.portalLinks;
-          return { ...defaultPortalLinks, ...globalLinks, ...userSpecificLinks };
-        }
-      };
-
-      const newPortalLinks = getPortalLinksForUserType();
-      const currentPortalLinks = formcontrol.getValues("portalLinks");
-
-      // Only update if the portal links actually changed
-      if (JSON.stringify(currentPortalLinks) !== JSON.stringify(newPortalLinks)) {
-        // Reset form with updated portal links but preserve other values
-        const currentValues = formcontrol.getValues();
-        formcontrol.reset({
-          ...currentValues,
-          portalLinks: newPortalLinks,
-        });
-      }
-    }
-  }, [selectedUser?.value, cleanedSettings, initialUserType]);
-
-  const addedAttributes = [
-    { value: "consentProvidedForMinor", label: "consentProvidedForMinor" },
-    { value: "employeeId", label: "employeeId" },
-    { value: "employeeHireDate", label: "employeeHireDate" },
-    { value: "employeeLeaveDateTime", label: "employeeLeaveDateTime" },
-    { value: "employeeType", label: "employeeType" },
-    { value: "faxNumber", label: "faxNumber" },
-    { value: "legalAgeGroupClassification", label: "legalAgeGroupClassification" },
-    { value: "officeLocation", label: "officeLocation" },
-    { value: "otherMails", label: "otherMails" },
-    { value: "showInAddressList", label: "showInAddressList" },
-    { value: "sponsor", label: "sponsor" },
-  ];
-
-  const pageSizes = [
-    { value: "25", label: "25" },
-    { value: "50", label: "50" },
-    { value: "100", label: "100" },
-    { value: "250", label: "250" },
-  ];
-
-  const languageListOptions = countryList.map((language) => {
-    return { value: language.Code, label: language.Name };
-  });
-
-  // Portal links configuration
-  const portalLinksConfig = [
-    {
-      name: "portalLinks.M365_Portal",
-      label: "M365",
-    },
-    {
-      name: "portalLinks.Exchange_Portal",
-      label: "Exchange",
-    },
-    {
-      name: "portalLinks.Entra_Portal",
-      label: "Entra",
-    },
-    {
-      name: "portalLinks.Teams_Portal",
-      label: "Teams",
-    },
-    {
-      name: "portalLinks.Azure_Portal",
-      label: "Azure",
-    },
-    {
-      name: "portalLinks.Intune_Portal",
-      label: "Intune",
-    },
-    {
-      name: "portalLinks.SharePoint_Admin",
-      label: "SharePoint",
-    },
-    {
-      name: "portalLinks.Security_Portal",
-      label: "Security",
-    },
-    {
-      name: "portalLinks.Compliance_Portal",
-      label: "Purview",
-    },
-    {
-      name: "portalLinks.Power_Platform_Portal",
-      label: "Power Platform",
-    },
-    {
-      name: "portalLinks.Power_BI_Portal",
-      label: "Power BI",
-    },
-    {
-      name: "portalLinks.Login_Hint",
-      label: "Preselect my account (login_hint)",
-    },
-  ];
-
-  // Don't render until we've determined the initial user type
-  if (initialUserType === null || !auth.data?.clientPrincipal?.userDetails) {
+  if (!userSettings.data || !auth.data?.clientPrincipal?.userDetails) {
     return <div>Loading...</div>;
   }
 
@@ -337,7 +151,7 @@ const Page = () => {
       <Box
         sx={{
           flexGrow: 1,
-          py: 4,
+          py: 2,
         }}
       >
         <Container maxWidth="xl" sx={{ height: "100%" }}>
@@ -346,180 +160,18 @@ const Page = () => {
               <Grid container spacing={3}>
                 <Grid size={{ xs: 12, lg: 8 }}>
                   <Stack spacing={3}>
-                    <CippPropertyListCard
-                      showDivider={false}
-                      title="General Settings"
-                      propertyItems={[
-                        {
-                          label: "Default usage location for users *",
-                          value: (
-                            <CippFormComponent
-                              type="autoComplete"
-                              creatable={false}
-                              disableClearable={true}
-                              name="usageLocation"
-                              formControl={formcontrol}
-                              multiple={false}
-                              options={languageListOptions}
-                              validators={{
-                                required: { value: true, message: "This field is required" },
-                              }}
-                            />
-                          ),
-                        },
-                        {
-                          label: "Default Page Size *",
-                          value: (
-                            <CippFormComponent
-                              type="autoComplete"
-                              disableClearable={true}
-                              defaultValue={{ value: "25", label: "25" }}
-                              name="tablePageSize"
-                              formControl={formcontrol}
-                              multiple={false}
-                              options={pageSizes}
-                              validators={{
-                                required: { value: true, message: "This field is required" },
-                              }}
-                            />
-                          ),
-                        },
-                        {
-                          label: "Table view on small screens",
-                          value: (
-                            <CippFormComponent
-                              type="autoComplete"
-                              creatable={false}
-                              disableClearable={true}
-                              defaultValue={{ value: "auto", label: "Automatic (cards on mobile)" }}
-                              name="tableViewMode"
-                              formControl={formcontrol}
-                              multiple={false}
-                              options={[
-                                { value: "auto", label: "Automatic (cards on mobile)" },
-                                { value: "cards", label: "Always card list" },
-                                { value: "table", label: "Always classic table" },
-                              ]}
-                            />
-                          ),
-                        },
-                        {
-                          label: "Default test suite on the Home page",
-                          value: (
-                            <CippFormComponent
-                              type="autoComplete"
-                              creatable={false}
-                              name="defaultTestSuite"
-                              formControl={formcontrol}
-                              multiple={false}
-                              options={(reportsApi.data || []).map((report) => ({
-                                value: report.id,
-                                label: report.name,
-                              }))}
-                              isFetching={reportsApi.isFetching}
-                            />
-                          ),
-                        },
-                        {
-                          label: "Added Attributes when creating a new user",
-                          value: (
-                            <CippFormComponent
-                              type="autoComplete"
-                              options={addedAttributes}
-                              name="userAttributes"
-                              formControl={formcontrol}
-                              multiple={true}
-                            />
-                          ),
-                        },
-                        {
-                          label: "Save last used table filter",
-                          value: (
-                            <CippFormComponent
-                              type="switch"
-                              name="persistFilters"
-                              formControl={formcontrol}
-                            />
-                          ),
-                        },
-                        {
-                          label: "Show tenant names instead of domains in tables",
-                          value: (
-                            <CippFormComponent
-                              type="switch"
-                              name="showTenantNames"
-                              formControl={formcontrol}
-                            />
-                          ),
-                        },
-                      ]}
-                    />
-                    <CippPropertyListCard
-                      layout="two"
-                      showDivider={false}
-                      title="Navigation Settings"
-                      propertyItems={[
-                        {
-                          label: "Show Sidebar Bookmarks",
-                          value: (
-                            <CippFormComponent
-                              type="switch"
-                              name="bookmarkSidebar"
-                              formControl={formcontrol}
-                            />
-                          ),
-                        },
-                        {
-                          label: "Show Popover Bookmarks",
-                          value: (
-                            <CippFormComponent
-                              type="switch"
-                              name="bookmarkPopover"
-                              formControl={formcontrol}
-                            />
-                          ),
-                        },
-                        {
-                          label: "Bookmark Reorder Mode",
-                          value: (
-                            <CippFormComponent
-                              type="radio"
-                              name="bookmarkReorderMode"
-                              formControl={formcontrol}
-                              row={true}
-                              options={[
-                                { value: "arrows", label: "Arrow Buttons" },
-                                { value: "drag", label: "Drag and Drop" },
-                              ]}
-                            />
-                          ),
-                        },
-                        {
-                          label: "Compact Navigation",
-                          value: (
-                            <CippFormComponent
-                              type="switch"
-                              name="compactNav"
-                              formControl={formcontrol}
-                            />
-                          ),
-                        },
-                        {
-                          label: "Show Recent Tenants in Tenant Selector",
-                          value: (
-                            <CippFormComponent
-                              type="switch"
-                              name="showRecentTenants"
-                              formControl={formcontrol}
-                            />
-                          ),
-                        },
-                      ]}
-                    />
-                    <CippOffboardingDefaultSettings
-                      formControl={formcontrol}
-                      defaultsSource={cleanedSettings.offboardingDefaultsSource}
-                    />
+                    <CippGeneralPreferences formControl={formcontrol} locked={locked} />
+                    <CippNavigationPreferences formControl={formcontrol} locked={locked} />
+                    <CippLockedSetting locked={locked.includes("offboardingDefaults")}>
+                      <CippOffboardingDefaultSettings
+                        formControl={formcontrol}
+                        defaultsSource={
+                          locked.includes("offboardingDefaults")
+                            ? "enforced"
+                            : userSettings.data.offboardingDefaultsSource
+                        }
+                      />
+                    </CippLockedSetting>
                     <PushDevicesCard />
                   </Stack>
                 </Grid>
@@ -536,26 +188,9 @@ const Page = () => {
                       showDivider={false}
                     />
 
-                    <CippSettingsSideBar
-                      formcontrol={formcontrol}
-                      initialUserType={initialUserType}
-                    />
+                    <CippSettingsSideBar formcontrol={formcontrol} />
                     <CippDevOptions />
-                    <CippPropertyListCard
-                      layout="two"
-                      showDivider={false}
-                      title="Portal Links Configuration"
-                      propertyItems={portalLinksConfig.map((portal) => ({
-                        label: portal.label,
-                        value: (
-                          <CippFormComponent
-                            type="switch"
-                            name={portal.name}
-                            formControl={formcontrol}
-                          />
-                        ),
-                      }))}
-                    />
+                    <CippPortalLinkPreferences formControl={formcontrol} locked={locked} />
                   </Stack>
                 </Grid>
               </Grid>

@@ -10,23 +10,8 @@ describe("getLoginHintUpn", () => {
     expect(getLoginHintUpn({ portalLinks: { Login_Hint: "true" } }, upn)).toBeUndefined();
   });
 
-  it("honours the tenant-level preference when no user-specific one exists", () => {
+  it("returns the UPN when the preference is on", () => {
     expect(getLoginHintUpn({ portalLinks: { Login_Hint: true } }, upn)).toBe(upn);
-  });
-
-  it("prefers UserSpecificSettings over tenant-level portalLinks", () => {
-    expect(
-      getLoginHintUpn(
-        { portalLinks: { Login_Hint: true }, UserSpecificSettings: { portalLinks: { Login_Hint: false } } },
-        upn,
-      ),
-    ).toBeUndefined();
-    expect(
-      getLoginHintUpn(
-        { portalLinks: { Login_Hint: false }, UserSpecificSettings: { portalLinks: { Login_Hint: true } } },
-        upn,
-      ),
-    ).toBe(upn);
   });
 
   it("returns undefined when the preference is on but /api/me has not resolved a UPN yet", () => {

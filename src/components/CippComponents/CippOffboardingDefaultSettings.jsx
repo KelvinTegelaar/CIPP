@@ -21,6 +21,7 @@ export const CippOffboardingDefaultSettings = (props) => {
       tenant: { label: 'Using Tenant Defaults', color: 'primary' },
       user: { label: 'Using User Defaults', color: 'info' },
       allUsers: { label: 'Using All Users Defaults', color: 'default' },
+      enforced: { label: 'Set by your administrator', color: 'default' },
       none: { label: 'Using Default Settings', color: 'default' },
     }
 

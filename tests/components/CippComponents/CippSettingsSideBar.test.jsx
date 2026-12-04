@@ -6,41 +6,48 @@ import { useForm } from 'react-hook-form'
 import { renderWithProviders } from '../../test-utils'
 
 vi.mock('../../../src/api/ApiCall', async () => (await import('../../mocks/api-call')).apiCallMock())
-import { api, getResult, postResult } from '../../mocks/api-call'
+import { api, postResult } from '../../mocks/api-call'
 
 import { CippSettingsSideBar } from '../../../src/components/CippComponents/CippSettingsSideBar'
 
-const meResult = getResult({ data: { clientPrincipal: { userDetails: 'admin@contoso.com' } } })
-api.get = meResult
+const handleUpdate = vi.fn()
+vi.mock('../../../src/hooks/use-settings', () => ({ useSettings: () => ({ handleUpdate }) }))
 
-// handleSaveChanges posts an explicit field allowlist, a preference missing from it saves
-// as a silent no-op ("Settings saved successfully" toast, nothing stored)
-const Harness = () => {
+const Harness = ({ orgMode }) => {
   const formcontrol = useForm({
     defaultValues: {
-      user: { label: 'Current User', value: 'admin@contoso.com' },
       tableViewMode: { value: 'table', label: 'Always classic table' },
       tablePageSize: { value: '50', label: '50' },
+      enforced: { usageLocation: true, portalLinks: false },
     },
   })
-  return <CippSettingsSideBar formcontrol={formcontrol} />
+  return <CippSettingsSideBar formcontrol={formcontrol} orgMode={orgMode} />
 }
 
-describe('CippSettingsSideBar save allowlist', () => {
-  it('Save Changes posts tableViewMode with the settings blob', async () => {
-    const user = userEvent.setup()
-    api.post = postResult()
-    renderWithProviders(<Harness />)
+const save = async (orgMode) => {
+  const user = userEvent.setup()
+  api.post = postResult()
+  renderWithProviders(<Harness orgMode={orgMode} />)
+  await user.click(await screen.findByRole('button', { name: /save changes/i }))
+  await waitFor(() => expect(api.post.mutate).toHaveBeenCalled())
+  return api.post.mutate.mock.calls[0][0]
+}
 
-    await user.click(await screen.findByRole('button', { name: /save changes/i }))
-
-    await waitFor(() => expect(api.post.mutate).toHaveBeenCalled())
-    const payload = api.post.mutate.mock.calls[0][0]
-    expect(payload.data.user).toBe('admin@contoso.com')
-    expect(payload.data.currentSettings.tableViewMode).toEqual({
-      value: 'table',
-      label: 'Always classic table',
-    })
+describe('CippSettingsSideBar', () => {
+  it('saves for the signed-in user and keeps the table view in this browser', async () => {
+    const payload = await save(false)
+    expect(payload.url).toBe('/api/ExecUserSettings')
+    expect(payload.data.user).toBeUndefined()
     expect(payload.data.currentSettings.tablePageSize).toEqual({ value: '50', label: '50' })
+    expect(payload.data.currentSettings.tableViewMode).toBeUndefined()
+    expect(handleUpdate).toHaveBeenCalledWith({
+      tableViewMode: { value: 'table', label: 'Always classic table' },
+    })
+  })
+
+  it('saves organisation defaults with the enforced setting names', async () => {
+    const payload = await save(true)
+    expect(payload.url).toBe('/api/ExecUserDefaults')
+    expect(payload.data.enforcedSettings).toEqual(['usageLocation'])
   })
 })

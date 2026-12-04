@@ -14,6 +14,7 @@ import CippBackupRetentionSettings from "../../../components/CippSettings/CippBa
 import CippLogRetentionSettings from "../../../components/CippSettings/CippLogRetentionSettings";
 import CippJitAdminSettings from "../../../components/CippSettings/CippJitAdminSettings";
 import CippBecRemediationSettings from "../../../components/CippSettings/CippBecRemediationSettings";
+import CippUserDefaultsSettings from "../../../components/CippSettings/CippUserDefaultsSettings";
 import CippMailProviderSettings from "../../../components/CippSettings/CippMailProviderSettings";
 import CippBaselineExpirySettings from "../../../components/CippSettings/CippBaselineExpirySettings";
 import CippAppPackageStorageSettings from "../../../components/CippSettings/CippAppPackageStorageSettings";
@@ -62,6 +63,9 @@ const Page = () => {
         </Grid>
         <Grid size={{ lg: 4, md: 6, sm: 12, xs: 12 }}>
           <CippBecRemediationSettings />
+        </Grid>
+        <Grid size={{ lg: 4, md: 6, sm: 12, xs: 12 }}>
+          <CippUserDefaultsSettings />
         </Grid>
         <Grid size={{ lg: 4, md: 6, sm: 12, xs: 12 }}>
           <CippBaselineExpirySettings />

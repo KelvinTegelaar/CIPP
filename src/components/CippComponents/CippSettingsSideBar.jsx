@@ -11,46 +11,21 @@ import {
   Typography,
 } from "@mui/material";
 import CippFormComponent from "./CippFormComponent";
-import { ApiGetCall, ApiPostCall } from "../../api/ApiCall";
+import { ApiPostCall } from "../../api/ApiCall";
 import { getCippError } from "../../utils/get-cipp-error";
 import { useFormState } from "react-hook-form";
-import { useEffect } from "react";
+import { useSettings } from "../../hooks/use-settings";
 
+// orgMode saves the organisation defaults and the enforced list instead of the user's own row
 export const CippSettingsSideBar = (props) => {
-  const { formcontrol, initialUserType, ...others } = props;
-  const { isDirty, isValid } = useFormState({ control: formcontrol.control });
-
-  const currentUser = ApiGetCall({
-    url: "/api/me",
-    queryKey: "authmecipp",
-  });
+  const { formcontrol, orgMode = false } = props;
+  const { isValid } = useFormState({ control: formcontrol.control });
+  const settings = useSettings();
 
   const saveSettingsPost = ApiPostCall({
     url: "/api/ExecUserSettings",
     relatedQueryKeys: "userSettings",
   });
-
-  // Set the correct default value once we have the initial user type and current user data
-  useEffect(() => {
-    if (initialUserType && currentUser.data?.clientPrincipal?.userDetails) {
-      const defaultUserOption =
-        initialUserType === "currentUser"
-          ? {
-              label: "Current User",
-              value: currentUser.data.clientPrincipal.userDetails,
-            }
-          : {
-              label: "All Users",
-              value: "allUsers",
-            };
-
-      // Only set if not already set to avoid infinite loops
-      const currentUserValue = formcontrol.getValues("user");
-      if (!currentUserValue || currentUserValue.value !== defaultUserOption.value) {
-        formcontrol.setValue("user", defaultUserOption);
-      }
-    }
-  }, [initialUserType, currentUser.data?.clientPrincipal?.userDetails, formcontrol]);
 
   const handleSaveChanges = () => {
     const formValues = formcontrol.getValues();
@@ -60,7 +35,6 @@ export const CippSettingsSideBar = (props) => {
       // General Settings
       usageLocation: formValues.usageLocation,
       tablePageSize: formValues.tablePageSize,
-      tableViewMode: formValues.tableViewMode,
       defaultTestSuite: formValues.defaultTestSuite,
       userAttributes: formValues.userAttributes,
 
@@ -124,29 +98,21 @@ export const CippSettingsSideBar = (props) => {
       },
     };
 
-    const shippedValues = {
-      user: formcontrol.getValues("user").value,
-      currentSettings: currentSettings,
-    };
-    saveSettingsPost.mutate({ url: "/api/ExecUserSettings", data: shippedValues });
-  };
-
-  // Create user options based on current user data
-  const getUserOptions = () => {
-    if (!currentUser.data?.clientPrincipal?.userDetails) {
-      return [];
+    if (orgMode) {
+      saveSettingsPost.mutate({
+        url: "/api/ExecUserDefaults",
+        data: {
+          currentSettings,
+          enforcedSettings: Object.keys(formValues.enforced ?? {}).filter(
+            (name) => formValues.enforced[name]
+          ),
+        },
+      });
+      return;
     }
-
-    return [
-      {
-        label: "Current User",
-        value: currentUser.data.clientPrincipal.userDetails,
-      },
-      {
-        label: "All Users",
-        value: "allUsers",
-      },
-    ];
+    // Table view is kept in this browser only
+    settings.handleUpdate({ tableViewMode: formValues.tableViewMode });
+    saveSettingsPost.mutate({ url: "/api/ExecUserSettings", data: { currentSettings } });
   };
 
   return (
@@ -157,17 +123,10 @@ export const CippSettingsSideBar = (props) => {
         <CardContent sx={{ mb: 0, pb: 0 }}>
           <Stack spacing={2}>
             <Typography variant="body2">
-              Settings on this page can be saved for the current user, or all users. Select the
-              desired option below.
+              {orgMode
+                ? "These are the defaults for everyone who uses CIPP. Users can change them in their own preferences, except the settings you choose to enforce."
+                : "Changes are saved for your account only. Settings your administrator enforces cannot be changed here."}
             </Typography>
-            <CippFormComponent
-              type="autoComplete"
-              disableClearable={true}
-              name="user"
-              formControl={formcontrol}
-              multiple={false}
-              options={getUserOptions()}
-            />
 
             {saveSettingsPost.isError && (
               <Alert severity="error">{getCippError(saveSettingsPost.error)}</Alert>

@@ -31,7 +31,7 @@ describe('useLoginHint', () => {
   })
 
   it('appends the signed-in UPN once the preference is on', () => {
-    settings = { UserSpecificSettings: { portalLinks: { Login_Hint: true } } }
+    settings = { portalLinks: { Login_Hint: true } }
     me = signedIn()
     const { result } = renderHook(() => useLoginHint())
     expect(new URL(result.current('https://portal.azure.com/x')).searchParams.get('login_hint')).toBe(upn)

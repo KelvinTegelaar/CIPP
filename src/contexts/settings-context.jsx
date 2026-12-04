@@ -97,7 +97,8 @@ const stripServerManagedSettings = (settings) => {
     return settings;
   }
 
-  const { bookmarks, ...cleanedSettings } = settings;
+  // UserSpecificSettings: older servers sent it; the server now resolves per-user values itself
+  const { bookmarks, UserSpecificSettings, ...cleanedSettings } = settings;
   return cleanedSettings;
 };
 
