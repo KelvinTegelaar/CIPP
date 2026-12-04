@@ -42,31 +42,25 @@ export const CippOffCanvas = (props) => {
     return renderUrlValue(value, field) ?? getCippFormatting(value, field, undefined, "both");
   };
 
+  const toInfoItem = (value, field, isArray) => {
+    const display = formatField(value, field, isArray);
+    return {
+      label: getCippTranslation(field),
+      value: display,
+      // the display is often a rendered node; copy its link or the plain-text formatting
+      copyValue: display?.props?.href ?? getCippFormatting(value, field, "text", false),
+    };
+  };
+
   const extendedInfo = extendedInfoFields.map((field) => {
     const value = field.split(".").reduce((acc, part) => acc && acc[part], extendedData);
-    if (value === undefined || value === null) {
-      if (extendedData?.[field] !== undefined && extendedData?.[field] !== null) {
-        return {
-          label: getCippTranslation(field),
-          value: formatField(extendedData[field], field, false),
-        };
-      } else {
-        return {
-          label: getCippTranslation(field),
-          value: "N/A",
-        };
-      }
-    } else if (Array.isArray(value)) {
-      return {
-        label: getCippTranslation(field),
-        value: formatField(value, field, true),
-      };
-    } else {
-      return {
-        label: getCippTranslation(field),
-        value: formatField(value, field, false),
-      };
+    if (value !== undefined && value !== null) {
+      return toInfoItem(value, field, Array.isArray(value));
     }
+    if (extendedData?.[field] !== undefined && extendedData?.[field] !== null) {
+      return toInfoItem(extendedData[field], field, false);
+    }
+    return { label: getCippTranslation(field), value: "N/A" };
   });
 
   const infoCard = (extendedInfo.length > 0 || actions?.length > 0) && (
