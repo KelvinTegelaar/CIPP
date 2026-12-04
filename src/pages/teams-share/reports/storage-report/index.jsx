@@ -392,8 +392,14 @@ const Page = () => {
   const byTemplate = useMemo(() => templateBreakdown(spRows), [spRows])
   const topSites = useMemo(() => topSitesByGb(spRows), [spRows])
   const canShowTopSitesPercent = Number.isFinite(tenantUsedGb) && tenantUsedGb > 0
+  // The quota view needs the tenant quota, which only the SharePoint admin read returns.
+  const tenantQuotaGb = Number(quota.data?.TenantStorageMB) / 1024
+  const canShowTopSitesQuota = Number.isFinite(tenantQuotaGb) && tenantQuotaGb > 0
   const effectiveTopSitesMetric =
-    topSitesMetric === 'percent' && !canShowTopSitesPercent ? 'gb' : topSitesMetric
+    (topSitesMetric === 'percent' && !canShowTopSitesPercent) ||
+    (topSitesMetric === 'quota' && !canShowTopSitesQuota)
+      ? 'gb'
+      : topSitesMetric
   const topSitesChartSeries = useMemo(() => {
     if (effectiveTopSitesMetric === 'percent') {
       return topSites.map((item) => {
@@ -401,8 +407,12 @@ const Page = () => {
         return Number.isFinite(pct) ? pct : 0
       })
     }
+    if (effectiveTopSitesMetric === 'quota') {
+      // A single site can exceed the quota, so this is not capped at 100.
+      return topSites.map((item) => percentOf(item.storageUsedInGigabytes, tenantQuotaGb) ?? 0)
+    }
     return topSites.map((item) => Number(item.storageUsedInGigabytes) || 0)
-  }, [topSites, effectiveTopSitesMetric])
+  }, [topSites, effectiveTopSitesMetric, tenantQuotaGb])
   const fileArchiveBytes = useMemo(() => sumArchiveBytes(spRows), [spRows])
   const sitesWithFileArchive = useMemo(
     () => spRows.filter((row) => Number(row.archivedFileDiskUsedBytes) > 0).length,
@@ -740,9 +750,11 @@ const Page = () => {
                     <Typography variant="h5">Storage Report</Typography>
                     <Typography variant="body2" color="text.secondary">
                       Tenant health for SharePoint, Teams-connected sites, and OneDrive — where
-                      capacity is used. Teams storage is SharePoint capacity on group/channel sites,
-                      not a separate pool. File-level M365 Archive usage is included after usage
-                      sync when SharePoint admin access is available.
+                      capacity is used. "Teams sites" are the SharePoint team sites behind Microsoft
+                      365 groups and Teams channels; "SharePoint sites" are every other site, such as
+                      communication sites. Both count against the same tenant storage quota; OneDrive
+                      does not. File-level M365 Archive usage is included after usage sync when
+                      SharePoint admin access is available.
                     </Typography>
                     {(usageRefreshedAt || cleanupRefreshedAt) && (
                       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
@@ -950,7 +962,7 @@ const Page = () => {
                   title="Storage by Workload (GB)"
                   isFetching={isFetching}
                   chartType="donut"
-                  labels={['SharePoint', 'Teams', 'OneDrive']}
+                  labels={['SharePoint sites', 'Teams sites', 'OneDrive']}
                   chartSeries={[sharePointGb, teamsGb, odGb]}
                   totalLabel="GB"
                 />
@@ -960,7 +972,7 @@ const Page = () => {
                   title="Files by Workload"
                   isFetching={isFetching}
                   chartType="bar"
-                  labels={['SharePoint', 'Teams', 'OneDrive']}
+                  labels={['SharePoint sites', 'Teams sites', 'OneDrive']}
                   chartSeries={[sharePointFiles, teamsFiles, odFiles]}
                   totalLabel="Files"
                 />
@@ -982,7 +994,13 @@ const Page = () => {
                   chartType="bar"
                   labels={topSites.map((item) => item.displayName || item.webUrl || 'Site')}
                   chartSeries={topSitesChartSeries}
-                  totalLabel={effectiveTopSitesMetric === 'percent' ? '% of tenant' : 'GB'}
+                  totalLabel={
+                    effectiveTopSitesMetric === 'percent'
+                      ? '% of total tenant storage'
+                      : effectiveTopSitesMetric === 'quota'
+                        ? '% of tenant storage quota'
+                        : 'GB'
+                  }
                   headerAction={
                     <ToggleButtonGroup
                       size="small"
@@ -991,6 +1009,7 @@ const Page = () => {
                       onChange={(_e, next) => {
                         if (!next) return
                         if (next === 'percent' && !canShowTopSitesPercent) return
+                        if (next === 'quota' && !canShowTopSitesQuota) return
                         setTopSitesMetric(next)
                       }}
                       aria-label="Largest sites metric"
@@ -1000,10 +1019,17 @@ const Page = () => {
                       </ToggleButton>
                       <ToggleButton
                         value="percent"
-                        aria-label="Show percent of tenant storage"
+                        aria-label="Show percent of total tenant storage used"
                         disabled={!canShowTopSitesPercent}
                       >
-                        %
+                        % of used
+                      </ToggleButton>
+                      <ToggleButton
+                        value="quota"
+                        aria-label="Show percent of tenant storage quota"
+                        disabled={!canShowTopSitesQuota}
+                      >
+                        % of quota
                       </ToggleButton>
                     </ToggleButtonGroup>
                   }

@@ -1,7 +1,10 @@
 import React from 'react'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
-import { CippSharePointQuotaCard } from '../../../src/components/CippCards/CippSharePointQuotaCard'
+import {
+  CippSharePointQuotaCard,
+  formatStorage,
+} from '../../../src/components/CippCards/CippSharePointQuotaCard'
 
 const state = vi.hoisted(() => ({ tenant: 'contoso.com', calls: [], response: {} }))
 vi.mock('../../../src/api/ApiCall', () => ({
@@ -36,6 +39,25 @@ describe('CippSharePointQuotaCard', () => {
     expect(lastCall().data).toEqual({ tenantFilter: 'contoso.com' })
     expect(lastCall().queryKey).toBe('contoso.com-ListSharepointQuota')
     expect(screen.getByText('Used 250 MB')).toBeInTheDocument()
+  })
+
+  it('labels the pool as the quota and rolls large figures up', () => {
+    state.response = { data: { GeoUsedStorageMB: 512000, TenantStorageMB: 1048576 } }
+    render(<CippSharePointQuotaCard />)
+
+    expect(screen.getByText('Quota 1.00 TB')).toBeInTheDocument()
+    expect(screen.getByText('Free 524.00 GB')).toBeInTheDocument()
+    expect(screen.queryByText(/^Total /)).not.toBeInTheDocument()
+  })
+
+  it('shows how far over quota a tenant is instead of negative megabytes', () => {
+    state.response = { data: { GeoUsedStorageMB: 5421137, TenantStorageMB: 3502244 } }
+    render(<CippSharePointQuotaCard />)
+
+    expect(screen.getByText('Over quota by 1.83 TB')).toBeInTheDocument()
+    expect(screen.queryByText(/^Free /)).not.toBeInTheDocument()
+    expect(formatStorage(-1917512)).toBe('-1.83 TB')
+    expect(formatStorage(-2048)).toBe('-2.00 GB')
   })
 
   it('asks for live figures under a separate key in live mode', () => {

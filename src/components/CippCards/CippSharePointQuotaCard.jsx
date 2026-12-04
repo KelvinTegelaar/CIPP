@@ -11,11 +11,13 @@ import { isMultiTenant, tenantScope } from '../../utils/tenant-selection'
 
 // SharePoint reports the tenant quota in MB, and a tenant pool is routinely multiple TB.
 // Roll the unit up so the figures stay readable instead of printing seven-digit megabytes.
-const formatStorage = (sizeInMB) => {
+// The unit is picked from the magnitude, so a negative figure (over quota) rolls up the same way.
+export const formatStorage = (sizeInMB) => {
   const size = Number(sizeInMB)
   if (!Number.isFinite(size)) return 'N/A'
-  if (size >= 1024 * 1024) return `${(size / 1024 / 1024).toFixed(2)} TB`
-  if (size >= 1024) return `${(size / 1024).toFixed(2)} GB`
+  const magnitude = Math.abs(size)
+  if (magnitude >= 1024 * 1024) return `${(size / 1024 / 1024).toFixed(2)} TB`
+  if (magnitude >= 1024) return `${(size / 1024).toFixed(2)} GB`
   return `${Math.round(size)} MB`
 }
 
@@ -147,15 +149,26 @@ export const CippSharePointQuotaCard = ({ live = false, refreshCount = 0 }) => {
               <Tooltip title="Storage used across every site in the tenant">
                 <Chip size="small" variant="outlined" label={`Used ${formatStorage(usedMB)}`} />
               </Tooltip>
-              <Tooltip title="Storage still available in the tenant pool">
-                <Chip
-                  size="small"
-                  variant="outlined"
-                  label={`Free ${formatStorage(totalMB - usedMB)}`}
-                />
-              </Tooltip>
+              {usedMB > totalMB ? (
+                <Tooltip title="Storage used beyond the tenant quota">
+                  <Chip
+                    size="small"
+                    color="error"
+                    variant="outlined"
+                    label={`Over quota by ${formatStorage(usedMB - totalMB)}`}
+                  />
+                </Tooltip>
+              ) : (
+                <Tooltip title="Storage still available in the tenant pool">
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    label={`Free ${formatStorage(totalMB - usedMB)}`}
+                  />
+                </Tooltip>
+              )}
               <Tooltip title="Total tenant storage quota">
-                <Chip size="small" variant="outlined" label={`Total ${formatStorage(totalMB)}`} />
+                <Chip size="small" variant="outlined" label={`Quota ${formatStorage(totalMB)}`} />
               </Tooltip>
               {isMultiGeo &&
                 geoLocations.map((geo, index) => (
