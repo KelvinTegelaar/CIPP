@@ -356,7 +356,6 @@ export const CippBecContainmentDrawer = ({
   return (
     <>
       <Button
-        size="small"
         variant="contained"
         color="primary"
         onClick={() => setVisible(true)}

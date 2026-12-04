@@ -3,7 +3,11 @@
 // objective it serves, a severity, and structured correlation keys (source IP, app, location, external
 // sender, and the other account it acted on) so a graph view can cluster events that share a source or
 // a target, not just lay them out by time. The earliest access/foothold event is the likely start.
-import { becWindowStart, isBecPartnerActor } from './bec-objectives'
+import {
+  becWindowEnd,
+  becWindowStart,
+  isBecPartnerActor,
+} from './bec-objectives'
 
 const toDate = (value) => {
   if (!value) return null
@@ -120,9 +124,10 @@ export function buildBecTimeline(becData, windowDays = 7, accountUpn = null) {
   }
 
   const analysisStart = becWindowStart(becData, windowDays)
+  const analysisEnd = becWindowEnd(becData)
   const isRecent = (value) => {
     const parsed = toDate(value)
-    return parsed && parsed >= analysisStart
+    return parsed && parsed >= analysisStart && parsed <= analysisEnd
   }
 
   // The verdict behind each address (IP analysis), so every event says whose it was and the graph can

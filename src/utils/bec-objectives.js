@@ -10,7 +10,7 @@
 //  - `summary` is a sentence shown above the tables, `alert` a warning banner, `empty` the prose when
 //    there is nothing to show;
 //  - `custom` names one of the few renderers whose shape is not tables (component-owned).
-// ctx is { windowDays, windowStart }. What is flagged and why comes from becFindingFlags (below), and
+// ctx is { windowDays, windowStart, windowEnd, windowPhrase }. What is flagged and why comes from becFindingFlags (below), and
 // whether a check could run from BEC_FINDING_MARKERS - never from the finding object.
 
 const arr = (value) => (Array.isArray(value) ? value : [])
@@ -413,7 +413,8 @@ export const BEC_GROUPS = [
             displayName: m.displayName,
             createdDateTime: m.createdDateTime,
             Recent: m.createdDateTime
-              ? new Date(m.createdDateTime) >= ctx.windowStart
+              ? new Date(m.createdDateTime) >= ctx.windowStart &&
+                new Date(m.createdDateTime) <= ctx.windowEnd
               : false,
           })),
         empty:
@@ -503,7 +504,7 @@ export const BEC_GROUPS = [
         },
         sections: [
           {
-            title: (ctx) => `Rule changes in the last ${ctx.windowDays} days`,
+            title: (ctx) => `Rule changes ${ctx.windowPhrase}`,
             rows: (b) => arr(b.InboxRuleChanges),
             columns: [
               'Operation',
@@ -635,7 +636,7 @@ export const BEC_GROUPS = [
         ],
         sections: [
           {
-            title: (ctx) => `Changes in the last ${ctx.windowDays} days`,
+            title: (ctx) => `Changes ${ctx.windowPhrase}`,
             rows: (b) => arr(b.SafelistChanges),
             columns: [
               'Operation',
@@ -756,7 +757,7 @@ export const BEC_GROUPS = [
           if (!a) return null
           const sent = arr(b.SentMessages)
           return (
-            `${a.TotalMessages ?? sent.length} message(s) to ${a.TotalRecipients ?? sent.length} recipient(s) in the last ${ctx.windowDays} days.` +
+            `${a.TotalMessages ?? sent.length} message(s) to ${a.TotalRecipients ?? sent.length} recipient(s) ${ctx.windowPhrase}.` +
             (a.FlaggedSubjectCount > 0
               ? ` ${a.FlaggedSubjectCount} subject(s) look like a campaign.`
               : '') +
@@ -1042,30 +1043,142 @@ export const becSkippedChecks = (becData) =>
     .filter(([, m]) => m && m.Skipped)
     .map(([name, m]) => ({ name, requirement: m.Requirement }))
 
-// How far back a run looks, picked before it starts. Every window ends now; the backend refuses more
-// than BEC_WINDOW_MAX_DAYS (the longest the Entra sign-in log keeps). The empty value leaves the
-// choice to the run: 7 days, or 30 for a user licensed for Entra ID P1/P2.
+// How far back a run looks, picked before it starts: an hour or day preset ending now, or a custom
+// range. The empty value leaves the choice to the run: 7 days, or 30 for a tenant with Entra
+// ID P1/P2. The run reads the whole window and notes on the case which logs the tenant's
+// license cuts short.
 export const BEC_WINDOW_MAX_DAYS = 30
+export const BEC_WINDOW_CUSTOM = 'custom'
+export const BEC_WINDOW_LICENSE_NOTE =
+  'Without Entra ID P1/P2, sign-in logs are unavailable and directory audit logs only go back 7 days (30 with).'
 export const BEC_WINDOW_OPTIONS = [
   { label: 'Automatic (7 days, or 30 with Entra ID P1/P2)', value: '' },
+  { label: 'Last 1 hour', value: '1h' },
+  { label: 'Last 4 hours', value: '4h' },
+  { label: 'Last 12 hours', value: '12h' },
   { label: 'Last 24 hours', value: 1 },
   { label: 'Last 3 days', value: 3 },
   { label: 'Last 7 days', value: 7 },
   { label: 'Last 14 days', value: 14 },
   { label: 'Last 30 days', value: 30 },
+  { label: 'Custom range', value: BEC_WINDOW_CUSTOM },
 ]
-// The option for a chosen window (a number of days, or anything empty for automatic).
-export const becWindowOption = (windowDays) =>
-  BEC_WINDOW_OPTIONS.find((o) => o.value === (Number(windowDays) || '')) ??
-  BEC_WINDOW_OPTIONS[0]
+// The option for a chosen window (an option, its value, or anything empty for automatic).
+export const becWindowOption = (value) => {
+  const v = value?.value ?? value
+  return (
+    BEC_WINDOW_OPTIONS.find((o) => String(o.value) === String(v ?? '')) ??
+    BEC_WINDOW_OPTIONS[0]
+  )
+}
+// The request fields for a picked window: windowDays, windowHours, or windowStart (+ windowEnd) as
+// ISO UTC. start and end are Unix seconds, as the date picker stores them. Null while a custom range
+// has no start yet.
+export const becWindowRequest = (value, start, end) => {
+  const v = becWindowOption(value).value
+  if (v === BEC_WINDOW_CUSTOM) {
+    const iso = (s) =>
+      Number(s) ? new Date(Number(s) * 1000).toISOString() : null
+    const windowStart = iso(start)
+    if (!windowStart) return null
+    const windowEnd = iso(end)
+    return { windowStart, ...(windowEnd ? { windowEnd } : {}) }
+  }
+  const hours = /^(\d+)h$/.exec(String(v))
+  if (hours) return { windowHours: Number(hours[1]) }
+  return v ? { windowDays: Number(v) } : {}
+}
+// The dialog fields that pick a window for the bulk "investigate" actions; post them through
+// becWindowRequest (formData.windowDays, formData.windowStart, formData.windowEnd).
+export const BEC_WINDOW_FIELDS = [
+  {
+    type: 'autoComplete',
+    name: 'windowDays',
+    label: 'How far back to look',
+    options: BEC_WINDOW_OPTIONS,
+    multiple: false,
+    creatable: false,
+    helperText: BEC_WINDOW_LICENSE_NOTE,
+  },
+  {
+    type: 'datePicker',
+    name: 'windowStart',
+    label: 'Start',
+    minutesStep: 5,
+    disableFuture: true,
+    validators: { required: 'Pick when the range starts' },
+    condition: {
+      field: 'windowDays',
+      compareType: 'valueEq',
+      compareValue: BEC_WINDOW_CUSTOM,
+    },
+  },
+  {
+    type: 'datePicker',
+    name: 'windowEnd',
+    label: 'End (leave empty for now)',
+    minutesStep: 5,
+    disableFuture: true,
+    condition: {
+      field: 'windowDays',
+      compareType: 'valueEq',
+      compareValue: BEC_WINDOW_CUSTOM,
+    },
+  },
+]
 
-// Start of the analysis window: windowDays before the run was extracted (now, for a run without a date).
-export const becWindowStart = (becData, windowDays = 7) => {
-  const extracted = new Date(becData?.ExtractedAt || Date.now())
-  const base = Number.isNaN(extracted.getTime())
-    ? Date.now()
-    : extracted.getTime()
-  return new Date(base - windowDays * 86400000)
+// The ExecBECBulkCheck body for a bulk "investigate" action: one request for every picked row.
+export const becInvestigateRequest = (rows, idKey, tenantFilter, formData) => ({
+  tenantFilter,
+  UserIds: [rows]
+    .flat()
+    .map((row) => row?.[idKey])
+    .filter(Boolean),
+  ...(becWindowRequest(
+    formData?.windowDays,
+    formData?.windowStart,
+    formData?.windowEnd
+  ) ?? {}),
+})
+
+const becTime = (value) => {
+  if (!value) return null
+  const d = new Date(value)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+// End of the analysis window: the run's stored end, else when it was extracted (now, without a date).
+export const becWindowEnd = (becData) =>
+  becTime(becData?.AnalysisWindowEnd) ??
+  becTime(becData?.ExtractedAt) ??
+  new Date()
+// Start of the analysis window: the run's stored start, else windowDays before its end.
+export const becWindowStart = (becData, windowDays = 7) =>
+  becTime(becData?.AnalysisWindowStart) ??
+  new Date(becWindowEnd(becData).getTime() - windowDays * 86400000)
+
+const becDateTime = (d) =>
+  d.toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+// How the case's window reads: label "Last 4 hours" / "Last 7 days" / "<start> to <end>", and phrase
+// the same inside a sentence ("in the last 4 hours", "between <start> and <end>").
+export const becWindowLabel = (becData, windowDays) => {
+  const days = Number(windowDays) || Number(becData?.AnalysisWindowDays) || 7
+  const start = becWindowStart(becData, days)
+  const end = becWindowEnd(becData)
+  if (becData?.AnalysisWindowKind === 'Custom') {
+    const from = becDateTime(start)
+    const to = becDateTime(end)
+    return { label: `${from} to ${to}`, phrase: `between ${from} and ${to}` }
+  }
+  const isHours = becData?.AnalysisWindowKind === 'Hours'
+  const n = isHours ? Math.max(1, Math.round((end - start) / 3600000)) : days
+  const text = `last ${n} ${isHours ? 'hour' : 'day'}${n === 1 ? '' : 's'}`
+  return { label: `L${text.slice(1)}`, phrase: `in the ${text}` }
 }
 
 export const becLevelColor = (level) =>
@@ -1084,10 +1197,11 @@ export const becFindingFlags = (becData, windowDays = 7) => {
   const b = becData || {}
   const a = (v) => (Array.isArray(v) ? v : [])
   const windowStart = becWindowStart(b, windowDays)
+  const windowEnd = becWindowEnd(b)
+  const { phrase } = becWindowLabel(b, windowDays)
   const inWindow = (v) => {
-    if (!v) return false
-    const d = new Date(v)
-    return !Number.isNaN(d.getTime()) && d >= windowStart
+    const d = becTime(v)
+    return !!d && d >= windowStart && d <= windowEnd
   }
   const la = b.LocationAnalysis || {}
   const flag = (count, reason) => (count > 0 ? { count, reason } : null)
@@ -1138,7 +1252,7 @@ export const becFindingFlags = (becData, windowDays = 7) => {
     ),
     MFADevices: flag(
       a(b.MFADevices).filter((m) => inWindow(m.createdDateTime)).length,
-      `MFA method(s) registered in the last ${windowDays} days`
+      `MFA method(s) registered ${phrase}`
     ),
     RiskState: flag(
       b.RiskState?.Listed ? 1 : 0,
@@ -1146,11 +1260,11 @@ export const becFindingFlags = (becData, windowDays = 7) => {
     ),
     RegisteredDevices: flag(
       a(b.RegisteredDevices).filter((d) => d.RegisteredInWindow).length,
-      `device(s) registered in the last ${windowDays} days`
+      `device(s) registered ${phrase}`
     ),
     IntuneDevices: flag(
       a(b.IntuneDevices).filter((d) => inWindow(d.enrolledDateTime)).length,
-      `device(s) enrolled in the last ${windowDays} days`
+      `device(s) enrolled ${phrase}`
     ),
     NewRules: (() => {
       // Flag only the rules the backend marked suspicious (hiding, forwarding, delete, acts-on-all,
@@ -1195,7 +1309,7 @@ export const becFindingFlags = (becData, windowDays = 7) => {
         : null,
     TrustedSenders: flag(
       a(b.SafelistChanges).length,
-      `trusted/blocked sender change(s) in the last ${windowDays} days`
+      `trusted/blocked sender change(s) ${phrase}`
     ),
     TransportRuleChanges: flag(
       a(b.TransportRuleChanges).filter((c) => c.Flagged).length,
@@ -1229,7 +1343,7 @@ export const becFindingFlags = (becData, windowDays = 7) => {
     ),
     NewUsers: flag(
       a(b.NewUsers).length,
-      `user(s) added to the tenant in the last ${windowDays} days`
+      `user(s) added to the tenant ${phrase}`
     ),
     DirectoryAudits: flag(
       a(b.DirectoryAudits).filter((x) => x.Flagged).length,
