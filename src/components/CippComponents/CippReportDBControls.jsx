@@ -22,6 +22,7 @@ import { useTenantLabel } from "../../hooks/use-tenant-label";
  * @param {Object} [config.syncData]      - Extra data to pass to ExecCIPPDBCache. Merged with { Name: cacheName }.
  * @param {boolean} [config.allowToggle=true] - Whether the user can toggle between cached and live. False = always cached.
  * @param {boolean} [config.defaultCached=true] - Initial cached state (when toggle is allowed).
+ * @param {boolean} [config.allowAllTenantsLive=false] - Allow switching to live when AllTenants is selected. Still opens cached; tenant groups stay cached.
  * @param {boolean} [config.allowAllTenantSync=false] - Allow syncing when AllTenants is selected (fans out to all tenants).
  * @param {string[]} [config.cacheColumns=["CacheTimestamp"]] - Extra columns to show when in cached mode.
  * @param {string} [config.tenantColumn="Tenant"] - Column name for tenant (shown in AllTenants mode).
@@ -53,6 +54,7 @@ export function useCippReportDB(config) {
     syncData,
     allowToggle = true,
     defaultCached = true,
+    allowAllTenantsLive = false,
     allowAllTenantSync = false,
     cacheColumns = ['CacheTimestamp'],
     tenantColumn = 'Tenant',
@@ -67,26 +69,29 @@ export function useCippReportDB(config) {
   const dialog = useDialog();
   const [syncQueueIds, setSyncQueueIds] = useState([]);
   const [cacheOverride, setCacheOverride] = useState({ tenant: null, value: null });
-  const useReportDB = isAllTenants
+  // Multi-tenant views are cached-only unless the page can also read AllTenants live.
+  const forceCached = isAllTenants && !(allowAllTenantsLive && !isTenantGroup(currentTenant));
+  const tenantDefault = isAllTenants ? true : defaultCached;
+  const useReportDB = forceCached
     ? true
     : cacheOverride.tenant === currentTenant
       ? cacheOverride.value
-      : defaultCached;
+      : tenantDefault;
   const setUseReportDB = useCallback(
     (valueOrUpdater) => {
       setCacheOverride((prev) => {
-        const previousValue = prev.tenant === currentTenant ? prev.value : defaultCached;
+        const previousValue = prev.tenant === currentTenant ? prev.value : tenantDefault;
         const nextValue =
           typeof valueOrUpdater === "function" ? valueOrUpdater(previousValue) : valueOrUpdater;
 
         return { tenant: currentTenant, value: nextValue };
       });
     },
-    [currentTenant, defaultCached],
+    [currentTenant, tenantDefault],
   );
 
   // Whether the toggle is actually clickable
-  const canToggle = allowToggle && !isAllTenants
+  const canToggle = allowToggle && !forceCached
 
   // Resolved API URL — append UseReportDB param when cached
   const resolvedApiUrl = useMemo(() => {
@@ -117,7 +122,7 @@ export function useCippReportDB(config) {
   // Extra columns to show when in cached mode
   const extraColumns = useMemo(() => {
     const cols = []
-    if (useReportDB && isAllTenants) {
+    if (isAllTenants) {
       cols.push(tenantColumn)
     }
     if (useReportDB) {
@@ -142,7 +147,7 @@ export function useCippReportDB(config) {
   // Tooltip text
   const tooltipText = !allowToggle
     ? 'This page always uses cached data from the CIPP reporting database.'
-    : isAllTenants
+    : forceCached
       ? isTenantGroup(currentTenant)
         ? 'Tenant groups always use cached data'
         : 'All Tenants always uses cached data'

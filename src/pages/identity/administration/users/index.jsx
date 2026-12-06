@@ -44,6 +44,7 @@ const Page = () => {
     syncTitle: 'Sync Users Report',
     allowToggle: true,
     defaultCached: false,
+    allowAllTenantsLive: true,
     allowAllTenantSync: true,
     serverPagination: true,
     // Reporting-DB rows carry no per-row cache timestamp.
