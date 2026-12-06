@@ -522,6 +522,21 @@ export const getAppRegistrationPostAndDestructiveActions = (canWriteApplication,
   ...getFederatedCredentialActions(canWriteApplication, onOwnersChanged),
   getAppOwnerAction(canWriteApplication, 'applications', onOwnersChanged),
   {
+    icon: <CippIcons.Shield />,
+    label: 'Enable Hard Deletion Protection (Preview)',
+    type: 'POST',
+    multiPost: false,
+    url: '/api/ExecHardDeleteProtection',
+    data: {
+      ID: 'id',
+      Type: '!applications',
+      displayName: 'displayName',
+    },
+    confirmText:
+      "Enable hard deletion protection for '[displayName]'? Once soft deleted, the app registration cannot be permanently deleted for seven days. This protection cannot be removed after it is enabled.",
+    condition: (row) => row?.isHardDeleteProtectionEnabled !== true,
+  },
+  {
     icon: <CippIcons.Delete />,
     label: 'Delete App Registration',
     type: 'POST',

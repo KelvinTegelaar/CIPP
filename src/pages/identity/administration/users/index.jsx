@@ -20,7 +20,7 @@ const liveApiData = {
   Endpoint: 'users',
   manualPagination: true,
   $select:
-    'id,accountEnabled,businessPhones,city,createdDateTime,companyName,country,department,displayName,faxNumber,givenName,isResourceAccount,jobTitle,mail,mailNickname,mobilePhone,officeLocation,otherMails,postalCode,preferredDataLocation,preferredLanguage,proxyAddresses,showInAddressList,state,streetAddress,surname,usageLocation,userPrincipalName,userType,assignedLicenses,licenseAssignmentStates,onPremisesSyncEnabled,OnPremisesImmutableId,onPremisesLastSyncDateTime,onPremisesDistinguishedName,onPremisesDomainName,onPremisesSamAccountName,onPremisesSecurityIdentifier,onPremisesUserPrincipalName',
+    'id,accountEnabled,businessPhones,city,createdDateTime,companyName,country,department,displayName,faxNumber,givenName,isResourceAccount,jobTitle,mail,mailNickname,mobilePhone,officeLocation,otherMails,postalCode,preferredDataLocation,preferredLanguage,proxyAddresses,showInAddressList,state,streetAddress,surname,usageLocation,userPrincipalName,userType,assignedLicenses,licenseAssignmentStates,onPremisesSyncEnabled,OnPremisesImmutableId,onPremisesLastSyncDateTime,onPremisesDistinguishedName,onPremisesDomainName,onPremisesSamAccountName,onPremisesSecurityIdentifier,onPremisesUserPrincipalName,isHardDeleteProtectionEnabled',
   $count: true,
   $orderby: 'displayName',
   $top: 999,
@@ -86,6 +86,7 @@ const Page = () => {
       'onPremisesDistinguishedName', // OnPrem DN
       'otherMails', // Alternate Email Addresses
       'licenseAssignmentStates', // License Assignment States
+      'isHardDeleteProtectionEnabled', // Hard Deletion Protection
     ],
     actions: userActions,
   }

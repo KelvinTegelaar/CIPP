@@ -255,6 +255,20 @@ export const CippUserInfoCard = (props) => {
                         {getCippFormatting(user?.onPremisesSyncEnabled, "onPremisesSyncEnabled")}
                       </Typography>
                     </Grid>
+
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <Typography variant="inherit" gutterBottom sx={{
+                        color: "text.primary"
+                      }}>
+                        Hard Deletion Protection:
+                      </Typography>
+                      <Typography variant="inherit">
+                        {getCippFormatting(
+                          user?.isHardDeleteProtectionEnabled === true,
+                          "isHardDeleteProtectionEnabled"
+                        )}
+                      </Typography>
+                    </Grid>
                   </Grid>
                 </Grid>
               </Grid>

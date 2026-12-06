@@ -546,6 +546,7 @@ export const useCippUserActions = () => {
 
   const { checkPermissions } = usePermissions()
   const canWriteUser = checkPermissions(['Identity.User.ReadWrite'])
+  const canWriteDirectory = checkPermissions(['Tenant.Directory.ReadWrite'])
   const canWriteMailbox = checkPermissions(['Exchange.Mailbox.ReadWrite'])
   const canWriteGroup = checkPermissions(['Identity.Group.ReadWrite'])
 
@@ -1206,6 +1207,17 @@ export const useCippUserActions = () => {
       confirmText: 'Are you sure you want to revoke all sessions for [userPrincipalName]?',
       multiPost: false,
       condition: () => canWriteUser,
+    },
+    {
+      label: 'Enable Hard Deletion Protection (Preview)',
+      type: 'POST',
+      icon: <CippIcons.Shield />,
+      url: '/api/ExecHardDeleteProtection',
+      data: { ID: 'id', Type: '!users', displayName: 'userPrincipalName' },
+      confirmText:
+        'Enable hard deletion protection for [userPrincipalName]? Once soft deleted, the user cannot be permanently deleted for seven days. This protection cannot be removed after it is enabled.',
+      multiPost: false,
+      condition: (row) => canWriteDirectory && row?.isHardDeleteProtectionEnabled !== true,
     },
     {
       label: 'Delete User',

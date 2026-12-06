@@ -140,6 +140,7 @@ export const CippTranslations = {
   street: 'Street',
   technicalNotificationMails: 'Technical Notification Mails',
   onPremisesSyncEnabled: 'On Premises Sync Enabled',
+  isHardDeleteProtectionEnabled: 'Hard Deletion Protection',
   onPremisesLastSyncDateTime: 'On Premises Last Sync Date Time',
   onPremisesLastPasswordSyncDateTime:
     'On Premises Last Password Sync Date Time',
