@@ -29,7 +29,7 @@ import CippFormComponent from './CippFormComponent'
 import { ApiGetCall, ApiGetCallWithPagination, ApiPostCall } from '../../api/ApiCall'
 import { useDialog } from '../../hooks/use-dialog'
 import { usePermissions } from '../../hooks/use-permissions'
-import { formatCleanupBytes } from '../../utils/storage-cleanup-opportunities'
+import { formatCleanupBytes, formatCleanupJobTime } from '../../utils/storage-cleanup-opportunities'
 import { tenantScope } from '../../utils/tenant-selection'
 
 const optionValue = (value) =>
@@ -157,13 +157,35 @@ export const CippStorageCleanupDrawer = ({
     )
   }, [recycleApi.data])
   const recycleLoading = recycleApi.isFetching && !recycleApi.isFetchingNextPage
-  const jobStatus = jobStatusApi.data?.data?.Results
+  // The last answer may belong to the previously selected site.
+  const jobStatusCurrent = jobStatusApi.variables?.data?.SiteUrl === siteUrl
+  const jobStatus = jobStatusCurrent
+    ? (jobStatusApi.data?.data?.Results ??
+      (jobStatusApi.isError
+        ? (jobStatusApi.error?.response?.data?.Results ?? 'Could not load the cleanup job status.')
+        : undefined))
+    : undefined
+  const jobLabel = (value) => String(value ?? '').replace(/([a-z])([A-Z])/g, '$1 $2')
   const jobStatusText =
     typeof jobStatus === 'string'
       ? jobStatus
       : ['NoJob', 'NoRequestFound'].includes(jobStatus?.Status)
         ? 'No version cleanup job has run on this site.'
         : jobStatus?.Status
+  const jobRows = jobStatus?.WorkItemId
+    ? [
+        ['Status', jobLabel(jobStatus.Status)],
+        ['Cleanup mode', jobLabel(jobStatus.BatchDeleteMode)],
+        ['Created', formatCleanupJobTime(jobStatus.RequestTimeInUTC)],
+        ['Last processed', formatCleanupJobTime(jobStatus.LastProcessTimeInUTC)],
+        ['Finished', formatCleanupJobTime(jobStatus.CompleteTimeInUTC)],
+        ['Files processed', Number(jobStatus.FilesProcessed).toLocaleString()],
+        ['Versions deleted', Number(jobStatus.VersionsDeleted).toLocaleString()],
+        ['Versions failed', Number(jobStatus.VersionsFailed).toLocaleString()],
+        ['Storage released', formatCleanupBytes(jobStatus.StorageReleased)],
+        ['Error', jobStatus.ErrorMessage],
+      ].filter(([, value]) => value)
+    : null
 
   const tipBytes = Number(composition?.tipBytes) || 0
   const versionBytes = Number(composition?.versionEstimateBytes) || 0
@@ -328,7 +350,16 @@ export const CippStorageCleanupDrawer = ({
                   Configure version cleanup…
                 </Button>
               ) : null}
-              {jobStatusText ? (
+              {jobRows ? (
+                <Stack spacing={1}>
+                  <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.5 }}>
+                    Cleanup job
+                  </Typography>
+                  {jobRows.map(([label, value]) => (
+                    <LabelValueRow key={label} label={label} value={value} />
+                  ))}
+                </Stack>
+              ) : jobStatusText ? (
                 <Typography variant="body2" color="text.secondary">
                   Job status: {jobStatusText}
                 </Typography>

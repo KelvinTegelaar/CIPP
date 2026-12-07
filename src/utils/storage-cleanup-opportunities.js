@@ -18,6 +18,13 @@ export const formatCleanupBytes = (bytes) => {
   return `${mb.toLocaleString(undefined, { maximumFractionDigits: 1 })} MB`
 }
 
+// SharePoint reports cleanup job times as UTC 'MM/dd/yyyy HH:mm:ss'; year 0001 means not yet.
+export const formatCleanupJobTime = (value) => {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})$/.exec(String(value ?? '').trim())
+  if (!m || Number(m[3]) < 2000) return null
+  return new Date(Date.UTC(m[3], m[1] - 1, m[2], m[4], m[5], m[6])).toLocaleString()
+}
+
 const siteUsedBytes = (site) => {
   const b = Number(site?.storageUsedInBytes)
   if (Number.isFinite(b)) return b
