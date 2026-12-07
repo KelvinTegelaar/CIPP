@@ -36,11 +36,17 @@ const toTemplateParams = ({ tenantFilter, ruleId, Priority, State, Name, Comment
       typeof value === "string" && COMMA_SEPARATED.has(key.replace(/^ExceptIf/, ""))
         ? value.split(",").map((item) => item.trim()).filter(Boolean)
         : value;
-    if (list === undefined || list === null || list === "" || (Array.isArray(list) && !list.length)) return;
+    // An empty recipient, group or domain condition is kept so the API can refuse the template.
+    const refusedEmpty = Array.isArray(list) && !list.length && RECIPIENT_CONDITION.test(key);
+    if (!refusedEmpty && (list === undefined || list === null || list === "" || (Array.isArray(list) && !list.length))) return;
     params[key] = list;
   });
   return params;
 };
+
+// A selected recipient, group or domain condition left untouched is still sent, so the API can refuse it.
+const RECIPIENT_CONDITION =
+  /^(ExceptIf)?((From|SentTo|AnyOf(To|Cc|ToCc)Header)(MemberOf)?|(Sender|Recipient)DomainIs)$/;
 
 export const CippTransportRuleDrawer = ({
   buttonText = "New Transport Rule",
@@ -512,6 +518,8 @@ export const CippTransportRuleDrawer = ({
           else {
             apiData[conditionValue] = fieldValue;
           }
+        } else if (RECIPIENT_CONDITION.test(conditionValue)) {
+          apiData[conditionValue] = [];
         }
         if (conditionValue === "HeaderContainsWords" && values.HeaderContainsWordsMessageHeader) {
           apiData.HeaderContainsMessageHeader = values.HeaderContainsWordsMessageHeader;
@@ -615,6 +623,8 @@ export const CippTransportRuleDrawer = ({
           else {
             apiData[exceptionValue] = fieldValue;
           }
+        } else if (RECIPIENT_CONDITION.test(exceptionValue)) {
+          apiData[exceptionValue] = [];
         }
         if (exceptionValue === "ExceptIfHeaderContainsWords" && values.ExceptIfHeaderContainsWordsMessageHeader) {
           apiData.ExceptIfHeaderContainsMessageHeader = values.ExceptIfHeaderContainsWordsMessageHeader;
@@ -870,10 +880,12 @@ export const CippTransportRuleDrawer = ({
               creatable={true}
               {...tenantPicker({
                 url: "/api/ListGraphRequest",
-                queryKey: `Groups-TransportRules-${currentTenant}`,
+                queryKey: `MailGroups-TransportRules-${currentTenant}`,
                 data: {
                   Endpoint: "groups",
                   tenantFilter: currentTenant,
+                  // Exchange only matches mail-enabled groups; a group without an address has no value to send.
+                  $filter: "mailEnabled eq true",
                   $select: "id,displayName,mail",
                   $top: 999,
                 },
