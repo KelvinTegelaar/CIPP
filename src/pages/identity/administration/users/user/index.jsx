@@ -347,6 +347,11 @@ const Page = () => {
         url: `/users/${userId}/managedDevices`,
         method: 'GET',
       },
+      {
+        id: 'signInActivity',
+        url: `/users/${userId}?$select=signInActivity`,
+        method: 'GET',
+      },
     ]
 
     bulkFetchedForId.current = userId
@@ -393,6 +398,11 @@ const Page = () => {
   // It can 403/404 on some tenants; everything downstream falls back to the unmarked state.
   const signInPrefs = signInPrefsData?.body ?? {}
 
+  // Graph refuses signInActivity without Entra ID P1, and the header then leaves the entry out.
+  // The id check keeps the previous user's value out of the header after a user switch.
+  const signInActivityData = bulkData?.find((item) => item.id === 'signInActivity')
+  const lastSuccessfulSignIn = signInActivityData?.body?.signInActivity?.lastSuccessfulSignInDateTime
+
   const signInLogs = signInLogsData?.body?.value || []
   const userMemberOf = userMemberOfData?.body?.value || []
   const mfaDevices = mfaDevicesData?.body?.value || []
@@ -429,6 +439,20 @@ const Page = () => {
             </>
           ),
         },
+        ...(signInActivityData?.status === 200 && signInActivityData.body?.id === userId
+          ? [
+              {
+                icon: <CippIcons.Login />,
+                text: lastSuccessfulSignIn ? (
+                  <>
+                    Last successful sign-in: <CippTimeAgo data={lastSuccessfulSignIn} />
+                  </>
+                ) : (
+                  'No successful sign-in recorded'
+                ),
+              },
+            ]
+          : []),
         {
           icon: <CippIcons.Launch />,
           text: (
