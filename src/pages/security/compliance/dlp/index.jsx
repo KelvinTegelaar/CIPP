@@ -24,28 +24,37 @@ const Page = () => {
       hideBulk: true,
     },
     {
-      label: 'Enable Policy',
+      label: 'Set Policy Mode',
       type: 'POST',
-      icon: <CippIcons.Check />,
+      icon: <CippIcons.Tune />,
       url: '/api/EditDlpCompliancePolicy',
       data: {
-        State: '!enable',
         Identity: 'Name',
       },
-      confirmText: 'Are you sure you want to enable this DLP policy?',
-      condition: (row) => row.Enabled === false,
-    },
-    {
-      label: 'Disable Policy',
-      type: 'POST',
-      icon: <CippIcons.Block />,
-      url: '/api/EditDlpCompliancePolicy',
-      data: {
-        State: '!disable',
-        Identity: 'Name',
-      },
-      confirmText: 'Are you sure you want to disable this DLP policy?',
-      condition: (row) => row.Enabled === true,
+      fields: [
+        {
+          type: 'radio',
+          name: 'Mode',
+          label: 'Mode',
+          options: [
+            { label: 'Enable: enforce the policy', value: 'Enable' },
+            {
+              label:
+                'Test with notifications: enforce nothing, show users policy tips',
+              value: 'TestWithNotifications',
+            },
+            {
+              label:
+                'Test without notifications: enforce nothing, record matches only',
+              value: 'TestWithoutNotifications',
+            },
+            { label: 'Disable: turn the policy off', value: 'Disable' },
+          ],
+          validators: { required: 'Please choose a mode' },
+        },
+      ],
+      confirmText:
+        'Choose the mode for this DLP policy. Only Enable enforces its rules.',
     },
     {
       label: 'Delete Policy',
