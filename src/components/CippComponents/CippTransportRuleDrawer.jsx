@@ -1468,7 +1468,9 @@ export const CippTransportRuleDrawer = ({
   useEffect(() => {
     if (submitRule.isSuccess) {
       queryClient.invalidateQueries({ queryKey: [`ListTransportRules-${ruleId}`]});
-      queryClient.invalidateQueries({ queryKey: [`Transport Rules - ${currentTenant}`]});
+      queryClient.invalidateQueries({
+        predicate: (query) => String(query.queryKey?.[0] ?? "").startsWith(`Transport Rules-${currentTenant}-`),
+      });
       onSuccess();
     }
   }, [submitRule.isSuccess, queryClient, ruleId, currentTenant, onSuccess]);
