@@ -17,6 +17,7 @@ import {
   SvgIcon,
   IconButton,
   Chip,
+  Alert,
 } from '@mui/material'
 import { Grid } from '@mui/system'
 import { CippPropertyListCard } from '../../../components/CippCards/CippPropertyListCard'
@@ -49,13 +50,22 @@ const Page = () => {
   const [groupTableData, setGroupTableData] = useState([])
 
   const allGroups = ApiGetCall({
-    url: '/api/ListTenantGroups',
-    queryKey: 'AllTenantGroups',
+    url: '/api/ListTenantGroups?MembershipPicker=true',
+    queryKey: 'TenantGroupMembershipPicker',
   })
+
+  // The API decides which groups this user may change; these only explain its answer
+  const groupMembership = (group) =>
+    group?.GroupType === 'dynamic'
+      ? 'Set by the group rules'
+      : group?.MembershipLocked
+        ? 'Locked: scopes a custom role'
+        : 'Can be changed here'
+  const hasLockedGroups = (allGroups.data?.Results || []).some((g) => g.MembershipLocked)
 
   const handleAddGroup = () => {
     const selected = formControl.getValues('selectedGroup')
-    if (!selected) return
+    if (!selected || selected.fixed) return
     if (groupTableData.find((g) => g.Id === selected.value)) return
     const full = (allGroups.data?.Results || []).find((g) => g.Id === selected.value)
     setGroupTableData([
@@ -65,6 +75,7 @@ const Page = () => {
         Name: selected.label,
         Description: full?.Description || '',
         GroupType: 'static',
+        Membership: groupMembership(full),
       },
     ])
     formControl.setValue('selectedGroup', null)
@@ -130,6 +141,8 @@ const Page = () => {
             Name: g.Name,
             Description: full?.Description || '',
             GroupType: full?.GroupType || 'static',
+            MembershipLocked: full?.MembershipLocked === true,
+            Membership: groupMembership(full ?? g),
           }
         })
       )
@@ -389,6 +402,12 @@ const Page = () => {
                   <Typography variant="subtitle1" sx={{ mb: 2 }}>
                     Tenant Groups
                   </Typography>
+                  {hasLockedGroups && (
+                    <Alert severity="info" sx={{ mb: 2 }}>
+                      Groups used to scope a custom role can only be changed by an administrator.
+                      You can add this tenant to any other static group, or remove it, here.
+                    </Alert>
+                  )}
                   <Stack direction="row" spacing={1} sx={{ mb: 2, alignItems: 'flex-end' }}>
                     <Box sx={{ flex: 1 }}>
                       <CippFormComponent
@@ -400,11 +419,18 @@ const Page = () => {
                         creatable={false}
                         options={(
                           allGroups.data?.Results?.filter(
-                            (g) =>
-                              g.GroupType !== 'dynamic' &&
-                              !groupTableData.find((t) => t.Id === g.Id)
+                            (g) => !groupTableData.find((t) => t.Id === g.Id)
                           ) || []
-                        ).map((g) => ({ label: g.Name, value: g.Id }))}
+                        ).map((g) => {
+                          const fixed = g.GroupType === 'dynamic' || g.MembershipLocked === true
+                          return {
+                            label: g.Name,
+                            value: g.Id,
+                            fixed,
+                            ...(fixed && { description: groupMembership(g) }),
+                          }
+                        })}
+                        getOptionDisabled={(option) => option.fixed === true}
                         isFetching={allGroups.isFetching}
                         disabled={tenantDetails.isFetching}
                       />
@@ -428,7 +454,7 @@ const Page = () => {
                     noCard={true}
                     data={groupTableData}
                     simple={false}
-                    simpleColumns={['Name', 'Description', 'GroupType']}
+                    simpleColumns={['Name', 'Description', 'GroupType', 'Membership']}
                     isFetching={allGroups.isFetching || tenantDetails.isFetching}
                     actions={[
                       {
@@ -436,7 +462,7 @@ const Page = () => {
                         icon: <CippIcons.Delete />,
                         confirmText: 'Remove this tenant from [Name]?',
                         customFunction: handleRemoveGroup,
-                        condition: (row) => row.GroupType !== 'dynamic',
+                        condition: (row) => row.GroupType !== 'dynamic' && !row.MembershipLocked,
                       },
                     ]}
                   />

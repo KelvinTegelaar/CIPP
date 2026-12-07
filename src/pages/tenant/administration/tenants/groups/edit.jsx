@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { ApiGetCall } from "../../../../../api/ApiCall";
 import { useEffect } from "react";
 import { useRouter } from "next/router";
-import { Box, Card, Container } from "@mui/material";
+import { Alert, Box, Card, Container } from "@mui/material";
 import CippFormPage from "../../../../../components/CippFormPages/CippFormPage";
 import CippAddEditTenantGroups from "../../../../../components/CippComponents/CippAddEditTenantGroups";
 import CippCustomVariables from "../../../../../components/CippComponents/CippCustomVariables";
@@ -19,6 +19,8 @@ const Page = () => {
     url: id ? `/api/ListTenantGroups?groupId=${id}` : null,
     queryKey: id ? `TenantGroupProperties_${id}` : null,
   });
+
+  const cannotManage = groupDetails.data?.CanManageGroups === false;
 
   useEffect(() => {
     if (groupDetails.isSuccess && groupDetails.data) {
@@ -207,9 +209,17 @@ const Page = () => {
         postUrl="/api/ExecTenantGroup"
         queryKey={[`TenantGroupProperties_${id}`, "TenantGroupListPage"]}
         customDataformatter={customDataFormatter}
-        formPageType="Edit"
+        formPageType={cannotManage ? "View" : "Edit"}
+        hideSubmit={cannotManage}
       >
         <Box sx={{ width: "100%" }}>
+          {cannotManage && (
+            <Alert severity="info" sx={{ mb: 2 }}>
+              You can view this group, but its settings, rules and bulk membership can only be
+              changed by an administrator. To add or remove a single tenant, open that tenant's Edit
+              Tenant page.
+            </Alert>
+          )}
           <CippAddEditTenantGroups
             formControl={formControl}
             title="Tenant Group"
