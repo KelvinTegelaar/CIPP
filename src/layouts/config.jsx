@@ -613,6 +613,7 @@ export const nativeMenuItems = [
             title: 'Application Queue',
             path: '/endpoint/applications/queue',
             permissions: ['Endpoint.Application.*'],
+            scope: 'global',
           },
           {
             title: 'Application Templates',
@@ -827,6 +828,7 @@ export const nativeMenuItems = [
         title: 'SharePoint Templates',
         path: '/teams-share/sharepoint-templates',
         permissions: ['Sharepoint.Admin.*'],
+        scope: 'global',
       },
       {
         title: 'Deleted Sites',
