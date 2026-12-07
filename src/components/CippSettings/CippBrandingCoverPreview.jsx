@@ -17,21 +17,59 @@ import {
 // preview renders server-side, not a second set invented here. They used to disagree — the mock
 // named "Jane Doe" while the real preview of the same report named "Sample User" — which makes the
 // two previews look like different reports rather than two views of one.
-const ANALYSIS_DATE_FORMAT = {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
+// Mirrors Format-CippReportDate (Long and DateTime styles) so the mock dates match the PDF.
+export const DEFAULT_DATE_FORMAT = "D MMMM YYYY";
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+export const isValidDateFormat = (pattern) =>
+  typeof pattern === "string" &&
+  pattern.length <= 30 &&
+  /^(?:(?:[Yy]{4}|[Yy]{2})(?![Yy])|M{1,4}(?!M)|[Dd]{1,2}(?![Dd])|[ ,./-])+$/.test(pattern) &&
+  /y/i.test(pattern) &&
+  /M/.test(pattern) &&
+  /d/i.test(pattern);
+export const formatPreviewDate = (value, dateFormat, withTime = false) => {
+  const date = new Date(value);
+  const long = isValidDateFormat(dateFormat) ? dateFormat : DEFAULT_DATE_FORMAT;
+  const pad = (number) => String(number).padStart(2, "0");
+  const pattern = withTime ? long.replace("MMMM", "MMM") : long;
+  const text = pattern.replace(/[Yy]+|M+|[Dd]+/g, (token) => {
+    if (token[0] === "M") {
+      const month = date.getMonth();
+      if (token.length > 2) return token.length === 3 ? MONTH_NAMES[month].slice(0, 3) : MONTH_NAMES[month];
+      return token.length === 2 ? pad(month + 1) : String(month + 1);
+    }
+    if (token[0].toUpperCase() === "Y") {
+      return token.length === 2 ? pad(date.getFullYear() % 100) : String(date.getFullYear());
+    }
+    return token.length === 2 ? pad(date.getDate()) : String(date.getDate());
+  });
+  if (!withTime) return text;
+  const lower = long.toLowerCase();
+  const monthFirst =
+    long.indexOf("M") < lower.indexOf("d") && lower.indexOf("d") < lower.indexOf("y");
+  const hours = date.getHours();
+  const time = monthFirst
+    ? `${pad(hours % 12 || 12)}:${pad(date.getMinutes())} ${hours < 12 ? "AM" : "PM"}`
+    : `${pad(hours)}:${pad(date.getMinutes())}`;
+  return `${text}${long.includes("MMM") ? "," : ""} ${time}`;
 };
-const SAMPLE_ANALYSIS_DATE = new Date(SAMPLE_BEC.becData.ExtractedAt).toLocaleString(
-  "en-US",
-  ANALYSIS_DATE_FORMAT
-);
-const SAMPLE_NHI_ANALYSIS_DATE = new Date(SAMPLE_NHI.extractedAt).toLocaleString(
-  "en-US",
-  ANALYSIS_DATE_FORMAT
-);
+const becAnalysisDate = (dateFormat) =>
+  `Analysis Date: ${formatPreviewDate(SAMPLE_BEC.becData.ExtractedAt, dateFormat, true)}`;
+const nhiAnalysisDate = (dateFormat) =>
+  `Analysis Date: ${formatPreviewDate(SAMPLE_NHI.extractedAt, dateFormat, true)}`;
 
 const SAMPLE_MAIL_FLOW_TOTAL = Object.values(SAMPLE_MAIL_FLOW.totals).reduce((a, b) => a + b, 0);
 
@@ -95,7 +133,7 @@ export const REPORT_COVER_PRESETS = [
     // others do not.
     metaPrimary: SAMPLE_BEC.userData.displayName,
     metaSecondary: SAMPLE_BEC.userData.userPrincipalName,
-    metaTertiary: `Analysis Date: ${SAMPLE_ANALYSIS_DATE}`,
+    metaTertiary: becAnalysisDate,
     footer: "Confidential & Proprietary - For Internal Use Only",
   },
   {
@@ -111,7 +149,7 @@ export const REPORT_COVER_PRESETS = [
     subtitle: `Executive summary of the Business Email Compromise investigation for ${SAMPLE_TENANT_NAME}`,
     metaPrimary: SAMPLE_BEC.userData.displayName,
     metaSecondary: SAMPLE_BEC.userData.userPrincipalName,
-    metaTertiary: `Analysis Date: ${SAMPLE_ANALYSIS_DATE}`,
+    metaTertiary: becAnalysisDate,
     footer: "Confidential & Proprietary - For Internal Use Only",
   },
   {
@@ -125,7 +163,7 @@ export const REPORT_COVER_PRESETS = [
     subtitle: `Non-Human Identity Investigation Report for ${SAMPLE_TENANT_NAME}`,
     metaPrimary: SAMPLE_NHI.displayName,
     metaSecondary: `Application ID ${SAMPLE_NHI.appId}`,
-    metaTertiary: `Analysis Date: ${SAMPLE_NHI_ANALYSIS_DATE}`,
+    metaTertiary: nhiAnalysisDate,
     footer: "Confidential & Proprietary - For Internal Use Only",
   },
   {
@@ -139,7 +177,7 @@ export const REPORT_COVER_PRESETS = [
     subtitle: `Executive summary of the non-human identity investigation for ${SAMPLE_TENANT_NAME}`,
     metaPrimary: SAMPLE_NHI.displayName,
     metaSecondary: `Application ID ${SAMPLE_NHI.appId}`,
-    metaTertiary: `Analysis Date: ${SAMPLE_NHI_ANALYSIS_DATE}`,
+    metaTertiary: nhiAnalysisDate,
     footer: "Confidential & Proprietary - For Internal Use Only",
   },
   {
@@ -276,6 +314,7 @@ const CippBrandingCoverPreview = ({
   coverStock,
   coverFade = true,
   reportType = "executive",
+  dateFormat = DEFAULT_DATE_FORMAT,
 }) => {
   const theme = createReportTheme({
     colour,
@@ -287,11 +326,9 @@ const CippBrandingCoverPreview = ({
     REPORT_COVER_PRESETS.find((item) => item.id === reportType) || REPORT_COVER_PRESETS[0];
   const coverSrc = resolveCoverImage({ coverImage, coverImageId, coverStock });
   const showCoverImage = Boolean(coverSrc);
-  const currentDate = new Date().toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  const currentDate = formatPreviewDate(new Date(), dateFormat);
+  const metaTertiary =
+    typeof preset.metaTertiary === "function" ? preset.metaTertiary(dateFormat) : preset.metaTertiary;
   // Same substitution + length ceiling the PDF applies — without it, typing %tenantname% in
   // branding shows the token literally in this mock while real reports resolve it.
   const previewVariables = {
@@ -433,7 +470,7 @@ const CippBrandingCoverPreview = ({
           {preset.metaSecondary}
         </Typography>
         )}
-        {preset.metaTertiary && (
+        {metaTertiary && (
           <Typography
             sx={{
               fontSize: 11,
@@ -443,7 +480,7 @@ const CippBrandingCoverPreview = ({
               mt: 1,
             }}
           >
-            {preset.metaTertiary}
+            {metaTertiary}
           </Typography>
         )}
       </Box>

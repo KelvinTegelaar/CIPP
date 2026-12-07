@@ -22,7 +22,12 @@ import { CippApiResults } from "../CippComponents/CippApiResults";
 import CippFormComponent from "../CippComponents/CippFormComponent";
 import CippInfoTooltip from "../CippComponents/CippInfoTooltip";
 import { CippAutoComplete } from "../CippComponents/CippAutocomplete";
-import CippBrandingCoverPreview, { REPORT_COVER_PRESETS } from "./CippBrandingCoverPreview";
+import CippBrandingCoverPreview, {
+  DEFAULT_DATE_FORMAT,
+  REPORT_COVER_PRESETS,
+  formatPreviewDate,
+  isValidDateFormat,
+} from "./CippBrandingCoverPreview";
 import CippBrandingReportPreview from "../CippPdf/CippBrandingReportPreview";
 import {
   COVER_STOCK_OPTIONS,
@@ -87,6 +92,26 @@ const TENANT_LABEL_OPTIONS = [
   { label: "Default domain", value: "domain" },
 ];
 
+const DATE_FORMAT_OPTIONS = [
+  "D MMMM YYYY",
+  "MMMM D, YYYY",
+  "D MMM YYYY",
+  "YYYY-MM-DD",
+  "DD/MM/YYYY",
+  "MM/DD/YYYY",
+  "DD.MM.YYYY",
+  "DD-MM-YYYY",
+  "YYYY/MM/DD",
+].map((pattern) => ({
+  label: `${formatPreviewDate("2026-12-04T12:00:00", pattern)} (${pattern})`,
+  value: pattern,
+}));
+// The form holds the autocomplete's option; everything else works with the pattern itself.
+const dateFormatValue = (value) => (value?.value ?? value ?? "").trim() || DEFAULT_DATE_FORMAT;
+const dateFormatOption = (value) => {
+  const pattern = dateFormatValue(value);
+  return DATE_FORMAT_OPTIONS.find((option) => option.value === pattern) || { label: pattern, value: pattern };
+};
 const TENANT_LABEL_TOOLTIP =
   "How reports refer to the tenant: on the cover, in the text and wherever %tenantname% is used. The name shown in CIPP is the tenant's alias when one is set; the organisation name is what Microsoft 365 holds regardless of any alias.";
 
@@ -347,6 +372,7 @@ const CippBrandingSettings = () => {
       watermarkEnabled: branding.watermarkEnabled !== false,
       coverFade: branding.coverFade !== false,
       tenantLabel: branding.tenantLabel || "alias",
+      dateFormat: dateFormatOption(branding.dateFormat),
       ...roleColourValues(branding),
       previewReportType: reportTypeOptions[0],
     },
@@ -365,6 +391,7 @@ const CippBrandingSettings = () => {
     watermarkEnabled: source.watermarkEnabled !== false,
     coverFade: source.coverFade !== false,
     tenantLabel: source.tenantLabel || "alias",
+    dateFormat: dateFormatOption(source.dateFormat),
     // Flat for the preview (createReportTheme accepts either) and nested for saving.
     ...roleColourValues(source),
     roleColours: roleColourValues(source),
@@ -570,6 +597,7 @@ const CippBrandingSettings = () => {
 
     return {
       ...reportChromeValues(formData),
+      dateFormat: dateFormatValue(formData.dateFormat),
       logoImageId: nextLogoId || null,
       logoImageIds: nextLogoIds,
       coverImageId: nextCoverId || null,
@@ -814,6 +842,7 @@ const CippBrandingSettings = () => {
           watermarkEnabled: brandingData.watermarkEnabled,
           coverFade: brandingData.coverFade,
           tenantLabel: brandingData.tenantLabel,
+          dateFormat: brandingData.dateFormat,
           roleColours: brandingData.roleColours,
         },
         queryKey: "BrandingPresetSave",
@@ -904,6 +933,7 @@ const CippBrandingSettings = () => {
         watermarkEnabled: brandingData.watermarkEnabled,
         coverFade: brandingData.coverFade,
         tenantLabel: brandingData.tenantLabel,
+        dateFormat: brandingData.dateFormat,
         roleColours: brandingData.roleColours,
         reportDefaults,
       },
@@ -964,6 +994,7 @@ const CippBrandingSettings = () => {
   const previewBranding = useMemo(
     () => ({
       ...reportChromeValues(formControl.watch()),
+      dateFormat: dateFormatValue(formControl.watch("dateFormat")),
       logo: logoPreview,
       coverImage: coverPreview,
       coverImageId: coverPreview ? coverImageId : null,
@@ -1433,6 +1464,7 @@ const CippBrandingSettings = () => {
                     coverStock={coverStock}
                     coverFade={formControl.watch("coverFade")}
                     reportType={previewReportType}
+                    dateFormat={dateFormatValue(formControl.watch("dateFormat"))}
                   />
                 )}
               </Box>
@@ -1565,6 +1597,26 @@ const CippBrandingSettings = () => {
                   row
                   options={TENANT_LABEL_OPTIONS}
                   formControl={formControl}
+                />
+              </Box>
+
+              <Box>
+                <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>
+                  Date Format
+                </Typography>
+                <CippFormComponent
+                  type="autoComplete"
+                  name="dateFormat"
+                  formControl={formControl}
+                  multiple={false}
+                  disableClearable={true}
+                  options={DATE_FORMAT_OPTIONS}
+                  helperText="Pick a format or type your own using D, M and Y, for example DD.MM.YYYY. MMM is a short month name and MMMM the full name."
+                  validators={{
+                    validate: (option) =>
+                      isValidDateFormat(dateFormatValue(option)) ||
+                      "Use day, month and year once each (D, M and Y), separated by spaces, commas, dots, slashes or dashes.",
+                  }}
                 />
               </Box>
 
