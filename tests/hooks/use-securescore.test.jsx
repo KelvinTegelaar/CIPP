@@ -5,7 +5,13 @@ import { useSecureScore } from '../../src/hooks/use-securescore'
 const responses = {}
 vi.mock('../../src/api/ApiCall', () => ({
   ApiGetCall: vi.fn(({ url, data }) => {
-    const key = data?.Endpoint ?? data?.type ?? url
+    // ListSecureScore serves both modes: the cached records, or Graph's live ones
+    const key =
+      url === '/api/ListSecureScore'
+        ? data?.UseReportDB
+          ? 'SecureScore'
+          : 'security/secureScores'
+        : (data?.Endpoint ?? data?.type ?? url)
     if (failures[key]) {
       return { isSuccess: false, isFetching: false, isError: true, ...failures[key] }
     }
@@ -243,6 +249,20 @@ describe('useSecureScore cached mode', () => {
 
     expect(result.current.translatedData.currentScore).toBe(80)
     expect(result.current.scores.map((s) => s.currentScore)).toEqual([80, 10])
+  })
+
+  it('asks ListSecureScore for the newest snapshot whole and six trimmed ones, from the cache', async () => {
+    const { ApiGetCall } = await import('../../src/api/ApiCall')
+    setFlags(true)
+    renderHook(() => useSecureScore())
+    const request = ApiGetCall.mock.calls.map(([opts]) => opts).findLast((o) => o.url === '/api/ListSecureScore')
+    expect(request.data).toEqual({
+      tenantFilter: 'contoso.onmicrosoft.com',
+      top: 7,
+      select: 'createdDateTime,currentScore,maxScore',
+      latestFull: true,
+      UseReportDB: true,
+    })
   })
 
   it('reports an empty cache as an error instead of crashing', () => {

@@ -19,7 +19,10 @@ import { useBrandingQuery } from './useBrandingSettings'
 export const StorageReportButton = ({ tenantName, disabled = false }) => {
   const [dialogOpen, setDialogOpen] = useState(false)
   const tenantFilter = useSettings().currentTenant
-  const { branding, ready: brandingReady } = useBrandingQuery()
+  const { branding, ready: brandingReady } = useBrandingQuery({
+    reportDefaultsOnly: true,
+    waiting: dialogOpen,
+  })
   const pdf = useServerPdf({
     url: `/api/ExecGetStorageReportPdf?tenantFilter=${encodeURIComponent(tenantFilter)}&brandingPresetId=${encodeURIComponent(branding?.reportDefaults?.storage ?? '')}`,
     enabled: dialogOpen && brandingReady,

@@ -24,7 +24,10 @@ export const CippNhiReportDialog = ({
   onClose,
 }) => {
   const [variant, setVariant] = useState('full')
-  const { branding, ready: brandingReady } = useBrandingQuery()
+  const { branding, ready: brandingReady } = useBrandingQuery({
+    reportDefaultsOnly: true,
+    waiting: open,
+  })
   const params = new URLSearchParams({
     tenantFilter: tenantFilter ?? '',
     caseId: caseData?.CaseId ?? '',

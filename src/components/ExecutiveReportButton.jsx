@@ -29,10 +29,8 @@ export const ExecutiveReportButton = (props) => {
   const { variant: buttonVariant, onClick: onClickProp, ...other } = props
   const settings = useSettings()
   const tenantFilter = settings.currentTenant
-  const { branding: defaultBranding, ready: brandingReady } = useBrandingQuery()
-
-  // Preview state
   const [previewOpen, setPreviewOpen] = useState(false)
+  const { branding: defaultBranding, ready: brandingReady } = useBrandingQuery({ reportDefaultsOnly: true, waiting: previewOpen })
 
   // Null until the operator picks one, so the branding setting for this report type keeps applying
   // as it changes. An explicit choice — including "Default" — wins from then on.

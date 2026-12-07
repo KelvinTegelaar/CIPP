@@ -56,7 +56,7 @@ export const AccountPopover = (props) => {
   // Cache user photo with user-specific key
   const userPhoto = ApiGetCall({
     url: "/api/ListUserPhoto",
-    data: { UserID: userDetails },
+    data: { UserID: userDetails, Size: "small" },
     queryKey: `userPhoto-${userDetails}`,
     waiting: !!userDetails,
     staleTime: Infinity,

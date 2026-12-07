@@ -70,8 +70,8 @@ const sectionOptions = [
 
 export const ShadowAIReportButton = ({ data, tenantName, disabled }) => {
   const tenantFilter = useSettings().currentTenant
-  const { branding, ready: brandingReady } = useBrandingQuery()
   const [previewOpen, setPreviewOpen] = useState(false)
+  const { branding, ready: brandingReady } = useBrandingQuery({ reportDefaultsOnly: true, waiting: previewOpen })
   // Below md the 320px config rail would leave the preview about 70px wide, so it moves into
   // a drawer and the preview takes the whole dialog. Same treatment as the executive report.
   const [sectionsOpen, setSectionsOpen] = useState(false)

@@ -45,7 +45,7 @@ export const CippUserInfoCard = (props) => {
   // Handle image URL with timestamp for cache busting
   const imageUrl =
     user?.id && tenant
-      ? `/api/ListUserPhoto?TenantFilter=${tenant}&UserId=${user.id}&t=${photoTimestamp}`
+      ? `/api/ListUserPhoto?TenantFilter=${tenant}&UserId=${user.id}&Size=medium&t=${photoTimestamp}`
       : undefined;
 
   const handleFileSelect = async (event) => {

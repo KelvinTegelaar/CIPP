@@ -26,6 +26,9 @@ const liveApiData = {
   $top: 999,
 }
 
+// Cached mode reads only the fields live mode selects; a cached user row is otherwise about twice as large
+const cachedApiData = { select: liveApiData.$select }
+
 const Page = () => {
   const userActions = useCippUserActions()
   const pageTitle = 'Users'
@@ -41,6 +44,7 @@ const Page = () => {
     apiUrl: '/api/ListDBCache?type=Users',
     queryKey: 'ListDBCache-Users',
     cacheName: 'Users',
+    apiData: cachedApiData,
     syncTitle: 'Sync Users Report',
     allowToggle: true,
     defaultCached: false,

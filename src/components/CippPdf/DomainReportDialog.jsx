@@ -20,7 +20,10 @@ import { isMultiTenant } from '../../utils/tenant-selection'
 // in the tenant; no DNS lookups run, so the report is as current as the last analysis.
 export const DomainReportDialog = ({ tenantFilter, open, onClose }) => {
   const [includeDetails, setIncludeDetails] = useState(true)
-  const { branding, ready: brandingReady } = useBrandingQuery({ waiting: open })
+  const { branding, ready: brandingReady } = useBrandingQuery({
+    reportDefaultsOnly: true,
+    waiting: open,
+  })
   const pdf = useServerPdf({
     url: `/api/ExecGetDomainReportPdf?tenantFilter=${encodeURIComponent(tenantFilter ?? '')}&includeDetails=${includeDetails}&brandingPresetId=${encodeURIComponent(branding?.reportDefaults?.domain ?? '')}`,
     enabled:

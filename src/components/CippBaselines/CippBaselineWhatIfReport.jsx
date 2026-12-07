@@ -109,7 +109,7 @@ export const CippBaselineWhatIfReport = ({
   // Null until the operator picks one, so the branding setting for this report type keeps
   // applying as it changes. An explicit choice - including "Default" - wins from then on.
   const [presetOverride, setPresetOverride] = useState(null)
-  const { branding: defaultBranding, ready: brandingReady } = useBrandingQuery()
+  const { branding: defaultBranding, ready: brandingReady } = useBrandingQuery({ reportDefaultsOnly: true, waiting: open })
   const brandingPresetId =
     presetOverride ?? defaultBranding?.reportDefaults?.baseline ?? ''
 
