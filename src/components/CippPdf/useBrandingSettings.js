@@ -33,6 +33,9 @@ export const DEFAULT_BRANDING = Object.freeze({
   // Which of the tenant's names a report prints: 'alias' (the name CIPP shows), 'name' or 'domain'.
   tenantLabel: 'alias',
   dateFormat: 'D MMMM YYYY',
+  // Uploaded font families for headings and body text, by id; empty is the built-in Helvetica.
+  headingFontId: '',
+  bodyFontId: '',
   reportDefaults: {},
   roleColours: {},
 })

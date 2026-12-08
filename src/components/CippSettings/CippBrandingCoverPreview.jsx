@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Box, Typography } from "@mui/material";
 import { resolveCoverImage } from "../CippPdf/resolveCoverImage";
 import { createReportStyles } from "../CippPdf/reportPdfStyles";
@@ -304,6 +305,45 @@ export const REPORT_COVER_PRESETS = [
  *
  * `CippBrandingCoverPreview.test.jsx` compares the two and fails if they drift.
  */
+// Loads an uploaded font family ({ id, version, faces }) into the page and returns the CSS family
+// to draw with, or undefined while it loads, when it cannot be loaded or when none is chosen: the
+// text then stays in the font it already had.
+const useReportFont = (font) => {
+  const [family, setFamily] = useState();
+  const id = font?.id;
+  const version = font?.version;
+  const hasBold = Boolean(font?.faces?.includes("bold"));
+  useEffect(() => {
+    setFamily(undefined);
+    if (!id || typeof FontFace === "undefined") return undefined;
+    let current = true;
+    const name = `cipp-report-font-${id}-${version}`;
+    const faces = [
+      { face: "regular", weight: "normal" },
+      ...(hasBold ? [{ face: "bold", weight: "bold" }] : []),
+    ];
+    Promise.all(
+      faces.map(({ face, weight }) =>
+        new FontFace(
+          name,
+          `url(/api/ListReportFonts?familyId=${encodeURIComponent(id)}&face=${face}&v=${encodeURIComponent(version)})`,
+          { weight }
+        ).load()
+      )
+    )
+      .then((loaded) => {
+        if (!current) return;
+        loaded.forEach((face) => document.fonts.add(face));
+        setFamily(`"${name}"`);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [id, version, hasBold]);
+  return family;
+};
+
 const CippBrandingCoverPreview = ({
   colour,
   secondaryColour,
@@ -315,7 +355,11 @@ const CippBrandingCoverPreview = ({
   coverFade = true,
   reportType = "executive",
   dateFormat = DEFAULT_DATE_FORMAT,
+  headingFont = null,
+  bodyFont = null,
 }) => {
+  const headingFamily = useReportFont(headingFont);
+  const bodyFamily = useReportFont(bodyFont);
   const theme = createReportTheme({
     colour,
     secondaryColour,
@@ -361,6 +405,10 @@ const CippBrandingCoverPreview = ({
         flexDirection: "column",
         justifyContent: "space-between",
         p: { xs: 3, md: 4 },
+        // The title is drawn in the heading font; everything else on the cover in the body font.
+        ...(bodyFamily && {
+          "& .MuiTypography-root:not([data-testid='cover-title'])": { fontFamily: bodyFamily },
+        }),
       }}
     >
       {showCoverImage && (
@@ -429,6 +477,7 @@ const CippBrandingCoverPreview = ({
             fontWeight: "bold",
             textTransform: "uppercase",
             letterSpacing: 1,
+            fontFamily: bodyFamily,
           }}
         >
           {preset.coverLabel}
@@ -438,6 +487,7 @@ const CippBrandingCoverPreview = ({
           sx={{
             fontSize: { xs: 28, md: 36 },
             fontWeight: "bold",
+            fontFamily: headingFamily,
             color: styles.mainTitle.color,
             lineHeight: 1.1,
             letterSpacing: -0.5,

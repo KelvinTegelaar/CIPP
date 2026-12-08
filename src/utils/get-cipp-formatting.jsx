@@ -83,6 +83,7 @@ const readablePolicyTypeName = (value) => {
 }
 
 const absoluteDateArray = [
+  'uploadedDate',
   'WindowStart',
   'WindowEnd',
   'CreatedUtc',

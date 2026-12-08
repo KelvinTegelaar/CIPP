@@ -12,6 +12,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
   MenuItem,
   TextField,
 } from "@mui/material";
@@ -19,6 +20,9 @@ import { Grid } from "@mui/system";
 import { ApiGetCall, ApiPostCall } from "../../api/ApiCall";
 import { useSettings } from "../../hooks/use-settings";
 import { CippApiResults } from "../CippComponents/CippApiResults";
+import { CippOffCanvas } from "../CippComponents/CippOffCanvas";
+import { CippDataTable } from "../CippTable/CippDataTable";
+import { formatBytes } from "../../utils/instance-diagnostics";
 import CippFormComponent from "../CippComponents/CippFormComponent";
 import CippInfoTooltip from "../CippComponents/CippInfoTooltip";
 import { CippAutoComplete } from "../CippComponents/CippAutocomplete";
@@ -112,6 +116,78 @@ const dateFormatOption = (value) => {
   const pattern = dateFormatValue(value);
   return DATE_FORMAT_OPTIONS.find((option) => option.value === pattern) || { label: pattern, value: pattern };
 };
+// Kept in step with the UploadFont action of ExecReportFont.
+const MAX_FONT_BYTES = 5 * 1024 * 1024;
+const MAX_FONT_ZIP_BYTES = 25 * 1024 * 1024;
+const FONT_SOURCE_OPTIONS = [
+  { label: "Google Fonts", value: "google" },
+  { label: "Zip file", value: "zip" },
+  { label: "Individual files", value: "files" },
+];
+// The table's query holds pages, so it never shares a key with the pickers' plain query.
+const FONT_PICKER_QUERY_KEY = "ListReportFonts-picker";
+const FONT_TABLE_QUERY_KEY = "ListReportFonts-table";
+const FONT_QUERY_KEYS = "ListReportFonts*";
+const FONT_TABLE_COLUMNS = ["name", "fontSource", "styles", "size", "uploadedBy", "uploadedDate"];
+// Size stays a number so the column sorts by it; the cell shows it formatted.
+const FONT_TABLE_CELLS = { size: (row) => formatBytes(row.size) };
+const GOOGLE_FONTS_API = {
+  url: "/api/ListReportFonts",
+  data: { catalog: "google" },
+  dataKey: "Results",
+  // Outside the ListReportFonts prefix, so adding or deleting a font does not reload the catalogue.
+  queryKey: "GoogleFontsCatalog-picker",
+  excludeTenantFilter: true,
+  labelField: (font) => `${font.family} (${font.category})`,
+  valueField: "family",
+};
+// Column names the table can head and format without clashing with other pages' fields.
+const fontTableRow = (font) => ({
+  ...font,
+  fontSource: font.source,
+  styles: FONT_FACES.filter((face) => font.faces?.includes(face.name))
+    .map((face) => face.label.split(" (")[0])
+    .join(", "),
+  size: font.totalBytes,
+});
+const FONT_TABLE_ACTIONS = [
+  {
+    label: "Delete font",
+    icon: <CippIcons.Delete />,
+    color: "error",
+    type: "POST",
+    url: "/api/ExecReportFont",
+    data: { Action: "!DeleteFont", id: "id" },
+    confirmText:
+      'Delete "[name]"? The default branding and any preset that uses it will go back to the built-in Helvetica.',
+    relatedQueryKeys: [FONT_QUERY_KEYS, "BrandingSettings*", "BrandingPresets"],
+  },
+];
+const FONT_LICENCE_NOTE =
+  "By uploading, you confirm that you hold a licence that permits embedding this font in PDF documents.";
+const FONT_FACES = [
+  { name: "regular", label: "Regular (required)" },
+  { name: "bold", label: "Bold (optional)" },
+  { name: "italic", label: "Italic (optional)" },
+  { name: "boldItalic", label: "Bold italic (optional)" },
+];
+const BUILT_IN_FONT_OPTION = { label: "Helvetica (built-in)", value: "" };
+const FONTS_TOOLTIP =
+  "Add fonts for PDF reports from Google Fonts, or upload your own as TTF or OTF files. Headings and body text can each use an uploaded font or the built-in Helvetica. Page footers, watermarks and code always use the built-in fonts.";
+// The form holds the autocomplete's option; everything else works with the font family's id.
+const fontIdValue = (value) => value?.value ?? value ?? "";
+// The file's content as base64, without the data URL prefix.
+const readFontFile = (file) =>
+  new Promise((resolve, reject) => {
+    if (!file) {
+      resolve(undefined);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
 const TENANT_LABEL_TOOLTIP =
   "How reports refer to the tenant: on the cover, in the text and wherever %tenantname% is used. The name shown in CIPP is the tenant's alias when one is set; the organisation name is what Microsoft 365 holds regardless of any alias.";
 
@@ -359,6 +435,39 @@ const CippBrandingSettings = () => {
     []
   );
 
+  // Uploaded font families. One library for the default branding and every preset, like the images.
+  const fontsApi = ApiGetCall({
+    url: "/api/ListReportFonts",
+    queryKey: FONT_PICKER_QUERY_KEY,
+  });
+  const fonts = useMemo(
+    () => (Array.isArray(fontsApi.data?.Results) ? fontsApi.data.Results : []),
+    [fontsApi.data]
+  );
+  const fontOptions = useMemo(
+    () => [BUILT_IN_FONT_OPTION, ...fonts.map((font) => ({ label: font.name, value: font.id }))],
+    [fonts]
+  );
+  // A font missing from the library was deleted, so it shows as the built-in one. Until the library
+  // has loaded the id is kept as it is, or saving in the meantime would clear the saved font.
+  const fontOption = (value) =>
+    fontOptions.find((option) => option.value === fontIdValue(value)) ||
+    (fontsApi.isSuccess
+      ? BUILT_IN_FONT_OPTION
+      : { label: "Loading font…", value: fontIdValue(value) });
+  const [fontDialogOpen, setFontDialogOpen] = useState(false);
+  const fontForm = useForm({
+    mode: "onChange",
+    defaultValues: { fontSource: "google", googleFamily: null, fontName: "" },
+  });
+  const fontSource = fontForm.watch("fontSource");
+  // A typed name has no style list; only a family picked from the catalogue can be checked.
+  const googleStyles = fontForm.watch("googleFamily")?.rawData?.styles;
+  const googleMissingStyles = Array.isArray(googleStyles)
+    ? ["bold", "italic"].filter((style) => !googleStyles.includes(style))
+    : [];
+  const fontUploadApi = ApiPostCall({ relatedQueryKeys: [FONT_QUERY_KEYS] });
+
   const formControl = useForm({
     mode: "onChange",
     defaultValues: {
@@ -373,6 +482,8 @@ const CippBrandingSettings = () => {
       coverFade: branding.coverFade !== false,
       tenantLabel: branding.tenantLabel || "alias",
       dateFormat: dateFormatOption(branding.dateFormat),
+      headingFontId: fontOption(branding.headingFontId),
+      bodyFontId: fontOption(branding.bodyFontId),
       ...roleColourValues(branding),
       previewReportType: reportTypeOptions[0],
     },
@@ -392,6 +503,8 @@ const CippBrandingSettings = () => {
     coverFade: source.coverFade !== false,
     tenantLabel: source.tenantLabel || "alias",
     dateFormat: dateFormatOption(source.dateFormat),
+    headingFontId: fontOption(source.headingFontId),
+    bodyFontId: fontOption(source.bodyFontId),
     // Flat for the preview (createReportTheme accepts either) and nested for saving.
     ...roleColourValues(source),
     roleColours: roleColourValues(source),
@@ -487,6 +600,15 @@ const CippBrandingSettings = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sync when server branding payload changes
   }, [activePresetId, uploadPending, brandingQuery.isSuccess, brandingQuery.dataUpdatedAt]);
+
+  // The font pickers hold options built from the library, so they are rebuilt when it loads or
+  // changes: a saved font gets its name, and a deleted one falls back to the built-in font.
+  useEffect(() => {
+    ["headingFontId", "bodyFontId"].forEach((field) =>
+      formControl.setValue(field, fontOption(formControl.getValues(field)))
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the font library changes
+  }, [fontOptions, fontsApi.isSuccess]);
 
   const brandColour = formControl.watch("colour") || "#F77F00";
   const previewReportTypeValue = formControl.watch("previewReportType");
@@ -598,6 +720,8 @@ const CippBrandingSettings = () => {
     return {
       ...reportChromeValues(formData),
       dateFormat: dateFormatValue(formData.dateFormat),
+      headingFontId: fontIdValue(formData.headingFontId),
+      bodyFontId: fontIdValue(formData.bodyFontId),
       logoImageId: nextLogoId || null,
       logoImageIds: nextLogoIds,
       coverImageId: nextCoverId || null,
@@ -843,6 +967,8 @@ const CippBrandingSettings = () => {
           coverFade: brandingData.coverFade,
           tenantLabel: brandingData.tenantLabel,
           dateFormat: brandingData.dateFormat,
+          headingFontId: brandingData.headingFontId,
+          bodyFontId: brandingData.bodyFontId,
           roleColours: brandingData.roleColours,
         },
         queryKey: "BrandingPresetSave",
@@ -934,6 +1060,8 @@ const CippBrandingSettings = () => {
         coverFade: brandingData.coverFade,
         tenantLabel: brandingData.tenantLabel,
         dateFormat: brandingData.dateFormat,
+        headingFontId: brandingData.headingFontId,
+        bodyFontId: brandingData.bodyFontId,
         roleColours: brandingData.roleColours,
         reportDefaults,
       },
@@ -987,6 +1115,65 @@ const CippBrandingSettings = () => {
     });
   };
 
+  const resetFontForm = (source = "google") =>
+    fontForm.reset({
+      fontSource: source,
+      googleFamily: null,
+      fontName: "",
+      zip: null,
+      regular: null,
+      bold: null,
+      italic: null,
+      boldItalic: null,
+    });
+
+  const openFontDialog = () => {
+    resetFontForm();
+    fontUploadApi.reset();
+    setFontDialogOpen(true);
+  };
+
+  const closeFontDialog = () => {
+    setFontDialogOpen(false);
+    resetFontForm();
+  };
+
+  const handleFontUpload = fontForm.handleSubmit(async (values) => {
+    let data;
+    if (values.fontSource === "google") {
+      data = {
+        Action: "AddGoogleFont",
+        family: String(values.googleFamily?.value ?? values.googleFamily ?? "").trim(),
+      };
+    } else if (values.fontSource === "zip") {
+      data = {
+        Action: "UploadFont",
+        name: (values.fontName || "").trim(),
+        zip: await readFontFile(values.zip),
+      };
+    } else {
+      const [regular, bold, italic, boldItalic] = await Promise.all(
+        FONT_FACES.map((face) => readFontFile(values[face.name]))
+      );
+      data = {
+        Action: "UploadFont",
+        name: values.fontName.trim(),
+        regular,
+        bold,
+        italic,
+        boldItalic,
+      };
+    }
+    fontUploadApi.mutate(
+      {
+        url: "/api/ExecReportFont",
+        data,
+        queryKey: "BrandingFontUpload",
+      },
+      { onSuccess: () => resetFontForm(values.fontSource) }
+    );
+  });
+
   const busy = brandingApi.isPending || uploadPending;
 
   // What the full-report preview renders against: the unsaved editor state, not what is stored, so
@@ -995,6 +1182,8 @@ const CippBrandingSettings = () => {
     () => ({
       ...reportChromeValues(formControl.watch()),
       dateFormat: dateFormatValue(formControl.watch("dateFormat")),
+      headingFontId: fontIdValue(formControl.watch("headingFontId")),
+      bodyFontId: fontIdValue(formControl.watch("bodyFontId")),
       logo: logoPreview,
       coverImage: coverPreview,
       coverImageId: coverPreview ? coverImageId : null,
@@ -1159,6 +1348,150 @@ const CippBrandingSettings = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <CippOffCanvas
+        title="Manage fonts"
+        visible={fontDialogOpen}
+        onClose={closeFontDialog}
+        size="xl"
+        footer={
+          <Stack spacing={2}>
+            {/* Shows why the server refused a file, for example a licence that forbids embedding. */}
+            <CippApiResults apiObject={fontUploadApi} />
+            <div style={{ display: "flex", gap: "8px", justifyContent: "flex-start" }}>
+              <Button
+                variant="contained"
+                onClick={handleFontUpload}
+                disabled={fontUploadApi.isPending}
+              >
+                {fontUploadApi.isPending
+                  ? "Adding..."
+                  : fontUploadApi.isSuccess
+                    ? "Add another"
+                    : "Add font"}
+              </Button>
+              <Button variant="outlined" onClick={closeFontDialog}>
+                Close
+              </Button>
+            </div>
+          </Stack>
+        }
+      >
+        <Box>
+          <CippDataTable
+            title="Fonts"
+            hideTitle={true}
+            noCard={true}
+            api={{ url: "/api/ListReportFonts", dataKey: "Results" }}
+            queryKey={FONT_TABLE_QUERY_KEY}
+            dataMap={fontTableRow}
+            simpleColumns={FONT_TABLE_COLUMNS}
+            cellRenderers={FONT_TABLE_CELLS}
+            actions={FONT_TABLE_ACTIONS}
+            maxHeightOffset="560px"
+          />
+          <Divider sx={{ my: 3 }} />
+          <Typography variant="subtitle2" sx={{ fontWeight: "bold", mb: 1 }}>
+            Add a font
+          </Typography>
+          <CippFormComponent
+            type="radio"
+            name="fontSource"
+            row
+            options={FONT_SOURCE_OPTIONS}
+            formControl={fontForm}
+          />
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              my: 2
+            }}>
+            {fontSource === "google" &&
+              "Pick a font from Google Fonts and CIPP downloads it for you. The fonts there are open-licensed, so they can be used in PDF reports."}
+            {fontSource === "zip" &&
+              `Upload the zip file of one font family, for example the one Google Fonts gives you with "Get font" and "Download all", up to 25 MB. CIPP takes the regular, bold, italic and bold italic files from it. ${FONT_LICENCE_NOTE}`}
+            {fontSource === "files" &&
+              `Upload the TTF or OTF files of one font family, up to 5 MB each. Web fonts (WOFF), font collections (TTC) and variable fonts cannot be used. ${FONT_LICENCE_NOTE}`}
+          </Typography>
+          <Stack spacing={2}>
+            {fontSource === "google" ? (
+              <>
+                <CippFormComponent
+                  type="autoComplete"
+                  name="googleFamily"
+                  label="Google Fonts font"
+                  placeholder="Search Google Fonts, for example Open Sans"
+                  helperText={'The most popular fonts are listed first. Browse them at fonts.google.com. If a font is not listed, type its exact name, for example "Open Sans", and choose "Add option".'}
+                  formControl={fontForm}
+                  multiple={false}
+                  creatable={true}
+                  api={GOOGLE_FONTS_API}
+                  validators={{
+                    validate: (option) =>
+                      Boolean(String(option?.value ?? option ?? "").trim()) || "A font is required",
+                  }}
+                />
+                {googleMissingStyles.length > 0 && (
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                    {`This font has no ${googleMissingStyles.join(" or ")} style of its own, so reports will approximate ${googleMissingStyles.join(" and ")} text from the regular style.`}
+                  </Typography>
+                )}
+              </>
+            ) : (
+              <CippFormComponent
+                type="textField"
+                name="fontName"
+                label={fontSource === "zip" ? "Font name (optional)" : "Font name"}
+                placeholder="Brand Sans"
+                helperText={
+                  fontSource === "zip" ? "Leave blank to use the name of the font files." : undefined
+                }
+                formControl={fontForm}
+                validators={{
+                  validate: (value) =>
+                    fontSource === "zip" || Boolean((value || "").trim()) || "A name is required",
+                  maxLength: { value: 64, message: "Name must be 64 characters or fewer" },
+                }}
+              />
+            )}
+            {fontSource === "zip" && (
+              <CippFormComponent
+                type="file"
+                name="zip"
+                label="Zip file"
+                accept=".zip"
+                formControl={fontForm}
+                validators={{
+                  validate: (file) =>
+                    file
+                      ? file.size <= MAX_FONT_ZIP_BYTES ||
+                        "The zip file must be 25 MB or smaller. Upload the font files individually instead."
+                      : "A zip file is required",
+                }}
+              />
+            )}
+            {fontSource === "files" &&
+              FONT_FACES.map((face) => (
+                <CippFormComponent
+                  key={face.name}
+                  type="file"
+                  name={face.name}
+                  label={face.label}
+                  accept=".ttf,.otf"
+                  formControl={fontForm}
+                  validators={{
+                    validate: (file) =>
+                      (!file && face.name !== "regular") ||
+                      (file
+                        ? file.size <= MAX_FONT_BYTES || "The file must be 5 MB or smaller"
+                        : "The regular font file is required"),
+                  }}
+                />
+              ))}
+          </Stack>
+        </Box>
+      </CippOffCanvas>
 
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 6 }}>
@@ -1465,6 +1798,12 @@ const CippBrandingSettings = () => {
                     coverFade={formControl.watch("coverFade")}
                     reportType={previewReportType}
                     dateFormat={dateFormatValue(formControl.watch("dateFormat"))}
+                    headingFont={fonts.find(
+                      (font) => font.id === fontIdValue(formControl.watch("headingFontId"))
+                    )}
+                    bodyFont={fonts.find(
+                      (font) => font.id === fontIdValue(formControl.watch("bodyFontId"))
+                    )}
                   />
                 )}
               </Box>
@@ -1618,6 +1957,53 @@ const CippBrandingSettings = () => {
                       "Use day, month and year once each (D, M and Y), separated by spaces, commas, dots, slashes or dashes.",
                   }}
                 />
+              </Box>
+
+              <Box>
+                <Stack
+                  direction="row"
+                  spacing={0.5}
+                  sx={{
+                    alignItems: "center",
+                    mb: 1
+                  }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: "bold" }}>
+                    Fonts
+                  </Typography>
+                  <CippInfoTooltip title={FONTS_TOOLTIP} />
+                </Stack>
+                <Grid container spacing={2}>
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <CippFormComponent
+                      type="autoComplete"
+                      name="headingFontId"
+                      label="Heading font"
+                      formControl={formControl}
+                      multiple={false}
+                      creatable={false}
+                      disableClearable={true}
+                      options={fontOptions}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 6 }}>
+                    <CippFormComponent
+                      type="autoComplete"
+                      name="bodyFontId"
+                      label="Body font"
+                      formControl={formControl}
+                      multiple={false}
+                      creatable={false}
+                      disableClearable={true}
+                      options={fontOptions}
+                    />
+                  </Grid>
+                </Grid>
+                {/* The library is shared by the default branding and every preset. */}
+                <Box sx={{ mt: 1.5 }}>
+                  <Button size="small" onClick={openFontDialog} disabled={busy}>
+                    Manage fonts
+                  </Button>
+                </Box>
               </Box>
 
               <Box>
