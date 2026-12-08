@@ -34,3 +34,26 @@ describe('useGuidResolver tenant', () => {
     )
   })
 })
+
+describe('useGuidResolver partner tenant format', () => {
+  const partnerTenant = '6f1e3c1a-2b7d-4e5f-8a9b-0c1d2e3f4a5b'
+
+  it('reads the partner tenant and object from an Exchange identity', () => {
+    const { result } = renderHook(() => useGuidResolver())
+    expect(
+      result.current.extractObjectIdFromPartnerUPN(
+        `contoso.onmicrosoft.com\\tenant: ${partnerTenant}, object: ${guid}`
+      )
+    ).toEqual([{ guid, tenantDomain: partnerTenant }])
+  })
+
+  // A base64 app icon in a template row froze the details pane for minutes (issue 1561).
+  it('scans a long string without a match quickly', () => {
+    const { result } = renderHook(() => useGuidResolver())
+    const started = performance.now()
+    expect(
+      result.current.extractObjectIdFromPartnerUPN('QUJD'.repeat(50000))
+    ).toEqual([])
+    expect(performance.now() - started).toBeLessThan(2000)
+  })
+})
