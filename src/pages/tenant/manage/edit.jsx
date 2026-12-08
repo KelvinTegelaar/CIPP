@@ -472,7 +472,16 @@ const Page = () => {
             </CippButtonCard>
           </Grid>
 
-          {/* Second Row - Offboarding Defaults beside Vacation Defaults and Custom Variables */}
+          <Grid size={{ md: 12, xs: 12 }}>
+            <Card>
+              <CardContent sx={{ pb: 0 }}>
+                <Typography variant="h6">Custom Variables</Typography>
+              </CardContent>
+              <CippCustomVariables id={currentTenant} />
+            </Card>
+          </Grid>
+
+          {/* Second Row - Offboarding Defaults beside Vacation Defaults */}
           <Grid size={{ md: 6, xs: 12 }}>
             <CippButtonCard
               title="Tenant Offboarding Defaults"
@@ -624,15 +633,6 @@ const Page = () => {
                   <CippApiResults apiObject={updateVacationDefaults} />
                 </Stack>
               </CippButtonCard>
-
-              <Card>
-                <CardContent>
-                  <Typography variant="h6" sx={{ mb: 2 }}>
-                    Custom Variables
-                  </Typography>
-                </CardContent>
-                <CippCustomVariables id={currentTenant} />
-              </Card>
             </Stack>
           </Grid>
         </Grid>
