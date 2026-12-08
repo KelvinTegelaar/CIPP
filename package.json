@@ -50,7 +50,7 @@
     "@nivo/core": "^0.99.0",
     "@nivo/sankey": "^0.99.0",
     "@react-pdf/renderer": "4.5.1",
-    "@reduxjs/toolkit": "^2.12.0",
+    "@reduxjs/toolkit": "^2.16.0",
     "@tanstack/react-query": "^5.104.5",
     "@tanstack/react-query-devtools": "^5.105.2",
     "@tanstack/react-query-persist-client": "^5.105.2",
