@@ -11,6 +11,13 @@ describe('getCippFormatting (text mode)', () => {
     expect(getCippFormatting(null, 'storageUsedInBytes', 'text')).toBe('No data')
   })
 
+  it('formats the app package size with adaptive units, not always GB (#1562)', () => {
+    expect(getCippFormatting(2097152, 'packageSizeInBytes', 'text')).toBe('2.0 MB')
+    expect(getCippFormatting(536870912, 'packageSizeInBytes', 'text')).toBe('512.0 MB')
+    expect(getCippFormatting(5368709120, 'packageSizeInBytes', 'text')).toBe('5.0 GB')
+    expect(getCippFormatting(null, 'packageSizeInBytes', 'text')).toBe('—')
+  })
+
   it('formats percentage columns with a % suffix', () => {
     expect(getCippFormatting(75, 'alignmentScore', 'text')).toBe('75%')
     expect(getCippFormatting(42, 'combinedAlignmentScore', 'text')).toBe('42%')

@@ -6,6 +6,7 @@ import { Box } from '@mui/system'
 import { formatCellText } from '../components/CippTable/CippCellText'
 import { CippCopyToClipBoard } from '../components/CippComponents/CippCopyToClipboard'
 import { getCippLicenseTranslation } from './get-cipp-license-translation'
+import { formatBytes } from './instance-diagnostics'
 import CippDataTableButton from '../components/CippTable/CippDataTableButton'
 
 /**
@@ -397,6 +398,9 @@ export const getCippFormatting = (
       Number(bytes) === 0
     ) {
       return isText ? '—' : formatCellText('—', isText)
+    }
+    if (cellName === 'packageSizeInBytes') {
+      return formatCellText(formatBytes(bytes), isText)
     }
     const gb = bytes / 1024 / 1024 / 1024
     return formatCellText(`${gb.toFixed(2)} GB`, isText)
