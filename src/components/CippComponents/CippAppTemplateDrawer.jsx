@@ -132,7 +132,7 @@ export const CippAppTemplateDrawer = ({
 
   const saveTemplate = ApiPostCall({
     urlFromData: true,
-    relatedQueryKeys: ['ListAppTemplates', 'ListAppPackageStorage'],
+    relatedQueryKeys: ['ListAppTemplates*', 'ListAppPackageStorage'],
   })
 
   const searchApp = (searchText, type) => {
@@ -1131,6 +1131,35 @@ export const CippAppTemplateDrawer = ({
                 formControl={formControl}
               />
             </Grid>
+          </CippFormCondition>
+          <CippFormCondition
+            formControl={formControl}
+            field="appType.value"
+            compareType="isOneOf"
+            compareValue={['mspApp', 'StoreApp', 'chocolateyApp', 'win32ScriptApp', 'win32PackageApp']}
+          >
+            <CippFormCondition
+              formControl={formControl}
+              field="AssignTo"
+              compareType="isOneOf"
+              compareValue={['AllDevices', 'customGroup']}
+            >
+              <CippFormCondition
+                formControl={formControl}
+                field="InstallationIntent"
+                compareType="isNot"
+                compareValue={true}
+              >
+                <Grid size={{ xs: 12 }}>
+                  <CippFormComponent
+                    type="switch"
+                    label="Also make available to all users in Company Portal, so they can reinstall it themselves"
+                    name="AlsoAvailable"
+                    formControl={formControl}
+                  />
+                </Grid>
+              </CippFormCondition>
+            </CippFormCondition>
           </CippFormCondition>
 
           {/* Add App Button */}
