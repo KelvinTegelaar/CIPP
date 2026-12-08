@@ -21,6 +21,7 @@ const Page = () => {
   });
 
   const cannotManage = groupDetails.data?.CanManageGroups === false;
+  const isOnboardingGroup = groupDetails.data?.Results?.[0]?.Name === "Excluded onboarded tenants";
 
   useEffect(() => {
     if (groupDetails.isSuccess && groupDetails.data) {
@@ -220,7 +221,13 @@ const Page = () => {
               Tenant page.
             </Alert>
           )}
+          {isOnboardingGroup && !cannotManage && (
+            <Alert severity="info" sx={{ mb: 2 }}>
+              Managed by tenant onboarding. Remove a tenant to apply All Tenants standards and baselines to it again.
+            </Alert>
+          )}
           <CippAddEditTenantGroups
+            membersOnly={isOnboardingGroup}
             formControl={formControl}
             title="Tenant Group"
             backButtonTitle="Tenant Groups"

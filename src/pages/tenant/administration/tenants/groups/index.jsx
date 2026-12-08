@@ -12,7 +12,7 @@ import { useDialog } from "../../../../../hooks/use-dialog.js";
 import { useState } from "react"
 import { ApiGetCall } from "../../../../../api/ApiCall";
 
-// Tenant onboarding owns this group; the API refuses edits and deletes too
+// Tenant onboarding owns this group: only its members can be edited, and the API refuses deletes too
 const onboardingGroupName = "Excluded onboarded tenants";
 
 const Page = () => {
@@ -38,7 +38,6 @@ const Page = () => {
       link: "/tenant/administration/tenants/groups/edit?id=[Id]",
       pinned: true,
       icon: <CippIcons.Edit />,
-      condition: (row) => row.Name !== onboardingGroupName,
     },
     {
       label: "Run Dynamic Rules",

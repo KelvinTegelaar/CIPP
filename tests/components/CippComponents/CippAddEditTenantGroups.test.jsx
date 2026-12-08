@@ -20,15 +20,15 @@ vi.mock(
 )
 
 const controlRef = { current: null }
-const Harness = () => {
+const Harness = ({ groupName = '', membersOnly = false }) => {
   const formControl = useForm({
     mode: 'onChange',
-    defaultValues: { groupName: '', groupType: 'static' },
+    defaultValues: { groupName, groupType: 'static' },
   })
   useEffect(() => {
     controlRef.current = formControl
   }, [formControl])
-  return <CippAddEditTenantGroups formControl={formControl} />
+  return <CippAddEditTenantGroups formControl={formControl} membersOnly={membersOnly} />
 }
 
 const typeName = async (name) => {
@@ -55,5 +55,15 @@ describe('CippAddEditTenantGroups group name', () => {
     await waitFor(() =>
       expect(screen.queryByText(/is a reserved name/)).not.toBeInTheDocument()
     )
+  })
+})
+
+describe('CippAddEditTenantGroups onboarding group', () => {
+  it('locks everything but the members and keeps its reserved name valid', async () => {
+    renderWithProviders(<Harness groupName="Excluded onboarded tenants" membersOnly />)
+    expect(screen.getByRole('textbox', { name: /^Group Name/ })).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: /^Group Description/ })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'Dynamic' })).toBeDisabled()
+    expect(await controlRef.current.trigger('groupName')).toBe(true)
   })
 })
