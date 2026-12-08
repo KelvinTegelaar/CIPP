@@ -334,6 +334,23 @@ export const useCippIntuneAppActions = () => {
       confirmText: 'Save selected application(s) as a reusable template?',
     },
     {
+      label: 'Remove All Assignments',
+      type: 'POST',
+      url: '/api/ExecRemoveAppAssignment',
+      customDataformatter: (row) => {
+        const format = (r) => ({
+          tenantFilter: isMultiTenant(tenant) && r?.Tenant ? r.Tenant : tenant,
+          ID: r?.id,
+          RemoveAll: true,
+        })
+        return Array.isArray(row) ? row.map(format) : format(row)
+      },
+      confirmText:
+        'Remove all assignments, including exclusions, from "[displayName]"? Most devices keep it installed, but Android Enterprise dedicated, fully managed and corporate-owned work profile devices uninstall a removed Required app.',
+      icon: <CippIcons.LinkOff />,
+      color: 'danger',
+    },
+    {
       label: 'Delete Application',
       type: 'POST',
       url: '/api/RemoveApp',
