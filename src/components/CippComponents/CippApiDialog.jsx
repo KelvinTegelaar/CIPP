@@ -55,7 +55,7 @@ export const CippApiDialog = (props) => {
   const {
     createDialog,
     title,
-    fields,
+    fields: fieldsProp,
     api,
     row = {},
     relatedQueryKeys,
@@ -71,6 +71,8 @@ export const CippApiDialog = (props) => {
     hiddenRows,
     ...other
   } = props
+  // fields may be a function of the row (an array of rows for a bulk action) when they depend on it.
+  const fields = typeof fieldsProp === 'function' ? fieldsProp(row) : fieldsProp
   const router = useRouter()
   const linkOpenedRef = useRef(false)
   const [addedFieldData, setAddedFieldData] = useState({})

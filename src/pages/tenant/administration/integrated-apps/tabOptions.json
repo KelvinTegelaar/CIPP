@@ -1,0 +1,17 @@
+[
+  {
+    "label": "Deployed Apps",
+    "path": "/tenant/administration/integrated-apps",
+    "icon": "Apps"
+  },
+  {
+    "label": "Blocked Apps",
+    "path": "/tenant/administration/integrated-apps/blocked",
+    "icon": "Block"
+  },
+  {
+    "label": "Templates",
+    "path": "/tenant/administration/integrated-apps/templates",
+    "icon": "Description"
+  }
+]
