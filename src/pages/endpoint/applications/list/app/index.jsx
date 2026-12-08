@@ -1,22 +1,18 @@
-import { useEffect, useMemo } from 'react'
-import { useRouter } from 'next/router'
-import { Alert, Button } from '@mui/material'
+import { useEffect } from 'react'
+import { Alert } from '@mui/material'
 import { Box, Grid, Stack } from '@mui/system'
 import { Layout as DashboardLayout } from '../../../../../layouts/index'
 import { HeaderedTabbedLayout } from '../../../../../layouts/HeaderedTabbedLayout'
 import { CippIcons } from '../../../../../utils/icon-registry'
-import { useSettings } from '../../../../../hooks/use-settings'
-import { ApiGetCall, ApiPostCall } from '../../../../../api/ApiCall'
+import { ApiPostCall } from '../../../../../api/ApiCall'
 import { getListGraphBulkRequestRows } from '../../../../../utils/getListGraphBulkRequestRows.js'
 import CippFormSkeleton from '../../../../../components/CippFormPages/CippFormSkeleton'
 import { CippHead } from '../../../../../components/CippComponents/CippHead'
-import { CippCopyToClipBoard } from '../../../../../components/CippComponents/CippCopyToClipboard'
 import { CippTimeAgo } from '../../../../../components/CippComponents/CippTimeAgo'
 import { CippPropertyListCard } from '../../../../../components/CippCards/CippPropertyListCard'
 import { CippDataTable } from '../../../../../components/CippTable/CippDataTable'
-import { CippEntitySwitcher } from '../../../../../components/CippComponents/CippEntitySwitcher'
 import { CippIntuneDeploymentStatus } from '../../../../../components/CippComponents/CippIntuneDeploymentStatus.jsx'
-import { useCippIntuneAppActions } from '../../../../../components/CippComponents/CippIntuneAppActions.jsx'
+import { useCippIntuneAppHeader } from '../../../../../components/CippComponents/CippIntuneAppHeader.jsx'
 import tabOptions from './tabOptions'
 
 const TARGETS = {
@@ -34,24 +30,15 @@ const INTENTS = {
 }
 
 const Page = () => {
-  const router = useRouter()
-  const { appId } = router.query
-  const currentTenant = useSettings().currentTenant
-  const tenantFilter = router.query.tenantFilter ?? currentTenant
-  const appQueryKey = `IntuneApp-${tenantFilter}-${appId}`
-
-  const appRequest = ApiGetCall({
-    url: '/api/ListGraphRequest',
-    data: {
-      Endpoint: `deviceAppManagement/mobileApps/${appId}`,
-      $expand: 'assignments',
-      tenantFilter,
-    },
-    queryKey: appQueryKey,
-    waiting: Boolean(appId),
-  })
-  const results = appRequest.data?.Results
-  const app = Array.isArray(results) ? results[0] : results
+  const {
+    appId,
+    tenantFilter,
+    appQueryKey,
+    appRequest,
+    app,
+    title,
+    layoutProps,
+  } = useCippIntuneAppHeader()
   const assignments = app?.assignments ?? []
 
   // Group and filter names for the assignment rows, in one batched lookup.
@@ -141,52 +128,7 @@ const Page = () => {
     },
   ]
 
-  const appActions = useCippIntuneAppActions()
-  const actionsData = useMemo(
-    () => (app ? { ...app, Tenant: tenantFilter } : undefined),
-    [app, tenantFilter]
-  )
-
-  const title = !appId
-    ? 'No application selected'
-    : appRequest.isError || (appRequest.isSuccess && !app?.displayName)
-      ? 'Application not found'
-      : (app?.displayName ?? 'Loading...')
-  const appType = app?.['@odata.type']?.replace('#microsoft.graph.', '')
   const firstRule = app?.rules?.[0]
-
-  const subtitle = app
-    ? [
-        { icon: <CippIcons.Apps />, text: appType },
-        {
-          icon: <CippIcons.Fingerprint />,
-          text: <CippCopyToClipBoard type="chip" text={app.id} />,
-        },
-        {
-          icon: <CippIcons.CalendarIcon />,
-          text: (
-            <>
-              Last modified: <CippTimeAgo data={app.lastModifiedDateTime} />
-            </>
-          ),
-        },
-        {
-          icon: <CippIcons.Launch />,
-          text: (
-            <Button
-              color="muted"
-              style={{ paddingLeft: 0 }}
-              size="small"
-              href={`https://intune.microsoft.com/${tenantFilter}/#view/Microsoft_Intune_Apps/SettingsMenu/~/0/appId/${app.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              View in Intune
-            </Button>
-          ),
-        },
-      ]
-    : []
 
   const propertyItems = [
     { label: 'Publisher', value: app?.publisher },
@@ -218,37 +160,7 @@ const Page = () => {
   ].filter((item) => item.value)
 
   return (
-    <HeaderedTabbedLayout
-      tabOptions={tabOptions}
-      title={title}
-      titleControl={
-        <CippEntitySwitcher
-          title={title}
-          currentId={appId}
-          queryParamKey="appId"
-          entityName="application"
-          api={{
-            url: '/api/ListGraphRequest',
-            data: {
-              Endpoint: 'deviceAppManagement/mobileApps',
-              tenantFilter,
-              $select: 'id,displayName,publisher',
-              $top: 999,
-            },
-            queryKey: `AppSwitcher-${tenantFilter}`,
-          }}
-          getPrimary={(item) => item.displayName}
-          getSecondary={(item) => item.publisher}
-          sortByPrimary
-        />
-      }
-      subtitle={subtitle}
-      actions={app ? appActions : []}
-      actionsData={actionsData}
-      queryKeys={[appQueryKey]}
-      backUrl="/endpoint/applications/list"
-      isFetching={appRequest.isLoading}
-    >
+    <HeaderedTabbedLayout tabOptions={tabOptions} {...layoutProps}>
       <CippHead title={title} />
       {!appId && (
         <Alert severity="info" sx={{ m: 2 }}>

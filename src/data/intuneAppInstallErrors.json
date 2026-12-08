@@ -1,0 +1,114 @@
+{
+  "0x80070643": {
+    "meaning": "The installer failed with a general fatal error (Windows Installer error 1603). The code itself does not say why.",
+    "nextStep": "Run the same install command on an affected device as the system account with an installer log turned on, and look for \"Return value 3\" to find the failing step. Known causes include the app already being installed and the system account lacking full access to the install folder."
+  },
+  "0x80070641": {
+    "meaning": "The Windows Installer service could not be reached on the device (error 1601).",
+    "nextStep": "Restart the device and sync it. If it keeps failing, check that the Windows Installer service is not disabled and is properly registered on the device."
+  },
+  "0x80070642": {
+    "meaning": "The installation was cancelled before it finished, usually because someone closed or cancelled the installer window (error 1602).",
+    "nextStep": "Make sure the install command runs fully silent, and install as the system account rather than the user if the app allows it, so nobody gets a window they can cancel."
+  },
+  "0x80070652": {
+    "meaning": "Another installation was already running on the device, so this one could not start (error 1618).",
+    "nextStep": "Intune normally retries this by itself. If it still fails, restart the device to clear an installation that is stuck, for example a Windows update or another installer, then sync it."
+  },
+  "0x80070666": {
+    "meaning": "Another version of this product is already installed (error 1638).",
+    "nextStep": "Remove the existing version first, or use supersedence so Intune uninstalls the old version before installing this one. Also check that the detection rule recognises the version that is already installed."
+  },
+  "0x80070661": {
+    "meaning": "The installer does not match the device's processor type (error 1633).",
+    "nextStep": "Deploy the build that matches the device (x64, x86 or ARM64), and set the app's operating system architecture requirement so other devices show as not applicable instead of failing."
+  },
+  "0x80070bc2": {
+    "meaning": "The installation finished but the device needs a restart to complete it (error 3010). This is a success code, not a failure.",
+    "nextStep": "Restart the device and sync it. If the app is reported as failed rather than waiting for a restart, check that 3010 is still listed as a soft reboot in the app's return codes."
+  },
+  "0x80070001": {
+    "meaning": "Windows reported \"Incorrect function\" (error 1). In Intune this usually means the install command or script ended with exit code 1, a general failure whose meaning depends on the installer.",
+    "nextStep": "Check the installer's exit code in AppWorkload.log on the device, then run the same install command as the system account with logging turned on to see the real error."
+  },
+  "0x80070002": {
+    "meaning": "A file the installation needs could not be found.",
+    "nextStep": "Check that every file the install command uses is in the uploaded package with exactly the same name and folder. If the command runs PowerShell, call it through %SystemRoot%\\Sysnative\\WindowsPowerShell\\v1.0\\powershell.exe so it runs as 64-bit."
+  },
+  "0x80070003": {
+    "meaning": "A folder the install command needs could not be found.",
+    "nextStep": "Check the folder paths in the install command, and use paths relative to the package or environment variables rather than fixed paths. If the command runs PowerShell, call it through the Sysnative path so it runs as 64-bit."
+  },
+  "0x80070005": {
+    "meaning": "Windows denied access to a file, folder or setting during the installation.",
+    "nextStep": "If the app is set to install for the user and that user is not a local administrator, change the install behaviour to System. If it already runs as System, run the install command as the system account on a device to find what is being blocked."
+  },
+  "0x80070020": {
+    "meaning": "A file the installer needs is in use by another program.",
+    "nextStep": "Close the app on the device, or have the install command stop it first, then sync the device. If it keeps happening, make sure antivirus does not scan the Intune download folders C:\\Windows\\IMECache and the Intune Management Extension Content folder."
+  },
+  "0x80070070": {
+    "meaning": "The device does not have enough free disk space.",
+    "nextStep": "Free up space on the device and sync it."
+  },
+  "0x800700c1": {
+    "meaning": "Windows could not start the install command because the file it points to is not a program it can run.",
+    "nextStep": "Check that the install command starts a real program: run .msi files through msiexec and scripts through powershell.exe or cmd.exe. Also check that the installer matches the device's architecture and is not damaged, and upload it again if needed."
+  },
+  "0x8007010b": {
+    "meaning": "A folder name used during the installation is not valid, or a path points to a file where a folder was expected.",
+    "nextStep": "Check the folder paths in the install command and any script it runs, and make sure each one is an existing folder on the device. AppWorkload.log on the device shows the exact path that was used."
+  },
+  "0x800704c7": {
+    "meaning": "The installation was cancelled before it finished, often because the installer showed a prompt or window that was closed or could not be answered.",
+    "nextStep": "Make sure the install command runs fully silent with no prompts, since Intune does not support installs that need user input. Then check the Intune Management Extension logs on the device for what stopped it."
+  },
+  "0x87d1041c": {
+    "meaning": "The installer finished without an error, but the app was not detected afterwards.",
+    "nextStep": "Check the detection rule against a device where the app is installed: file path, registry key, product code and version must match what the installer really leaves behind, also after the app updates itself. A detection script must exit with code 0, write to standard output and write nothing to standard error. This error also appears when a user has uninstalled the app, and for a Microsoft Store app set to install as System on a device that already had it, where the app is in fact installed."
+  },
+  "0x87d00324": {
+    "meaning": "The installer finished without an error, but the app was not detected afterwards.",
+    "nextStep": "Check the detection rule against a device where the app is installed. An app that updates itself can stop matching the product code or version Intune looks for."
+  },
+  "0x87d300c9": {
+    "meaning": "The installer was still running when Intune stopped watching it, so Intune cannot tell whether it worked.",
+    "nextStep": "Make sure the install command runs silently and exits when it is done, for example by testing it as the system account. If the installer is just slow, raise the app's installation time limit, which is 60 minutes by default."
+  },
+  "0x87d30065": {
+    "meaning": "The device could not get the details it needs to download the app's content. Microsoft has not published guidance for this code.",
+    "nextStep": "Sync the device and try again. If it keeps failing, check the Intune Management Extension logs on the device, and if every device fails, upload the app package again."
+  },
+  "0x87d30068": {
+    "meaning": "The app's content could not be downloaded to the device. Microsoft has not published guidance for this code.",
+    "nextStep": "Check that the device has a working network connection that is not blocked by a proxy or firewall, then sync it. If it keeps failing, check the Intune Management Extension logs on the device."
+  },
+  "0x87d30017": {
+    "meaning": "The Microsoft Store could not find the app package for this device.",
+    "nextStep": "Check that the app is still offered in the Microsoft Store, and that the device's country or region setting is one where the Store offers it. If it is not, deploy the app another way."
+  },
+  "0x0000426e": {
+    "meaning": "Microsoft 365 Apps could not be installed or updated because Office applications were open.",
+    "nextStep": "Ask the user to close all Office applications, or restart the device, then sync it."
+  },
+  "0x80073cf0": {
+    "meaning": "The app package could not be opened.",
+    "nextStep": "The package may be unsigned, its publisher name may not match its signing certificate, or the device could not find it. Sign the package again and upload it, and check the AppxPackagingOM event log on the device for details."
+  },
+  "0x80073cf3": {
+    "meaning": "The app package failed validation: a dependency is missing, it conflicts with an installed package, or it is built for another architecture.",
+    "nextStep": "Add any missing dependency packages, check that the package matches the device's architecture, and check whether a conflicting version is already installed. The AppXDeployment-Server event log on the device shows which one it is."
+  },
+  "0x80073cf9": {
+    "meaning": "Windows could not install the app package.",
+    "nextStep": "Check the AppXDeployment-Server event log on the device for the cause. If the package itself is faulty, contact the software vendor."
+  },
+  "0x80073cfb": {
+    "meaning": "A different build of the package with the same version number is already installed, so Windows blocks it.",
+    "nextStep": "Raise the package's version number and sign it again, or remove the installed package for every user on the device before deploying it."
+  },
+  "0x80073d02": {
+    "meaning": "The app could not be installed or updated because files it needs to change are in use, usually because the app is open.",
+    "nextStep": "Close the app on the device and sync it, or restart the device."
+  }
+}

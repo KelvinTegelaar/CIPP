@@ -3,5 +3,10 @@
     "label": "Overview",
     "path": "/endpoint/applications/list/app",
     "icon": "Apps"
+  },
+  {
+    "label": "Install Failures",
+    "path": "/endpoint/applications/list/app/install-failures",
+    "icon": "Warning"
   }
 ]

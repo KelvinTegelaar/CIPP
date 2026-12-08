@@ -615,6 +615,11 @@ export const nativeMenuItems = [
             permissions: ['Endpoint.Application.*'],
           },
           {
+            title: 'App Install Failures',
+            path: '/endpoint/applications/install-failures',
+            permissions: ['Endpoint.Application.*'],
+          },
+          {
             title: 'Application Queue',
             path: '/endpoint/applications/queue',
             permissions: ['Endpoint.Application.*'],
