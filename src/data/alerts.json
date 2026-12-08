@@ -693,9 +693,19 @@
         "inputType": "switch",
         "inputLabel": "Alert on errors/failures",
         "inputName": "AlertErrors"
+      },
+      {
+        "inputType": "number",
+        "inputLabel": "Minimum failed devices per app (default: 1)",
+        "inputName": "MinFailedDevices"
+      },
+      {
+        "inputType": "number",
+        "inputLabel": "Minimum failed device percentage per app (default: 0)",
+        "inputName": "MinFailedPercentage"
       }
     ],
-    "description": "Monitors Intune policy assignment states and app install statuses for conflicts or errors. Defaults to aggregated alerts with all mechanisms enabled and both conflicts and errors included."
+    "description": "Monitors Intune policy assignment states and app install statuses for conflicts or errors. Defaults to aggregated alerts with all mechanisms enabled and both conflicts and errors included. An app is reported when its failed installs reach both minimums, and each app issue links to the app's install status page."
   },
   {
     "name": "BreachAlert",
