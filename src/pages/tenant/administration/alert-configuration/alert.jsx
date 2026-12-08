@@ -1025,10 +1025,11 @@ const AlertWizard = () => {
                                     ]}
                                   >
                                     <CippFormComponent
-                                      type="textField"
+                                      type="textFieldWithVariables"
                                       name={`conditions.${event.id}.Input.value`}
                                       formControl={formControl}
                                       label="Input"
+                                      includeSystemVariables={true}
                                     />
                                   </CippFormCondition>
                                 </CippFormCondition>
