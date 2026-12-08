@@ -8210,7 +8210,8 @@
     "impactColour": "danger",
     "addedDate": "2026-04-02",
     "powershellEquivalent": "Graph API - deviceManagement/mobileThreatDefenseConnectors",
-    "recommendedBy": []
+    "recommendedBy": [],
+    "requiredCapabilities": ["INTUNE_A", "MDM_Services", "EMS", "SCCM", "MICROSOFTINTUNEPLAN1"]
   },
   {
     "name": "standards.GlobalQuarantineSettings",
