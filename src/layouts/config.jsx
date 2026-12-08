@@ -144,6 +144,11 @@ export const nativeMenuItems = [
             path: '/identity/reports/privileged-access',
             permissions: ['Identity.Role.*'],
           },
+          {
+            title: 'Privilege Escalation Paths',
+            path: '/identity/reports/privilege-escalation-paths',
+            permissions: ['Identity.Role.*'],
+          },
         ],
       },
     ],
