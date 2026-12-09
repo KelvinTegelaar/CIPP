@@ -16,6 +16,8 @@ import { CippApiResults } from "../CippComponents/CippApiResults";
 import { CippCopyToClipBoard } from "../CippComponents/CippCopyToClipboard";
 import { CippFormComponent } from "../CippComponents/CippFormComponent";
 import { CippPropertyListCard } from "../CippCards/CippPropertyListCard";
+import { usePermissions } from "../../hooks/use-permissions";
+import { PermissionButton } from "../../utils/permissions";
 import Link from "next/link";
 
 // MCP setup works while the MCPServer flag is off, but every connector call is then refused, so
@@ -61,6 +63,8 @@ const McpClientCard = ({ client, baseMcpUrl }) => {
     },
   });
   const post = ApiPostCall({ relatedQueryKeys: ["McpAuthStatus"] });
+  const { checkPermissions, isAuthenticated } = usePermissions();
+  const canManage = checkPermissions(["CIPP.AppSettings.ReadWrite"]);
 
   // Re-sync when the server returns updated URIs for this client (e.g. after a save).
   useEffect(() => {
@@ -95,6 +99,13 @@ const McpClientCard = ({ client, baseMcpUrl }) => {
               on the API Clients tab to apply it (it also self-heals on the next warmup).
             </Alert>
           )}
+          {isAuthenticated && !canManage && (
+            <Alert severity="info">
+              Changing these callbacks needs a role with the application settings permission for
+              all tenants (admin and superadmin have it). Ask an admin to add the callback URL your
+              connector needs.
+            </Alert>
+          )}
           <CippFormComponent
             type="autoComplete"
             name="PublicRedirectUris"
@@ -105,6 +116,7 @@ const McpClientCard = ({ client, baseMcpUrl }) => {
             creatable
             options={[]}
             placeholder="Paste a provider callback URL and press enter"
+            disabled={!canManage}
           />
           <CippFormComponent
             type="autoComplete"
@@ -116,9 +128,11 @@ const McpClientCard = ({ client, baseMcpUrl }) => {
             creatable
             options={[]}
             placeholder="e.g. https://global.consent.azure-apim.net/redirect/…"
+            disabled={!canManage}
           />
           <Box>
-            <Button
+            <PermissionButton
+              requiredPermissions={["CIPP.AppSettings.ReadWrite"]}
               variant="contained"
               onClick={() =>
                 post.mutate({
@@ -136,7 +150,7 @@ const McpClientCard = ({ client, baseMcpUrl }) => {
               }
             >
               Save Redirect URIs
-            </Button>
+            </PermissionButton>
           </Box>
           <CippApiResults apiObject={post} />
         </Stack>
