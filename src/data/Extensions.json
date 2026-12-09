@@ -94,7 +94,7 @@
         }
       },
       {
-        "type": "textField",
+        "type": "password",
         "name": "Sherweb.SubscriptionKey",
         "label": "Subscription Key",
         "placeholder": "Enter your Sherweb Subscription Key",
@@ -264,7 +264,7 @@
         "label": "Enable Integration"
       },
       {
-        "type": "textField",
+        "type": "password",
         "name": "Gradient.VendorKey",
         "label": "Gradient Vendor API Key",
         "placeholder": "Enter your Gradient Vendor Key.",
@@ -1182,6 +1182,17 @@
         }
       },
       {
+        "type": "password",
+        "name": "CFZTNA.APIKey",
+        "label": "CloudFlare Tunnel Service Account Client Secret",
+        "helperText": "Enter the client secret when you turn this option on, or when you change the URL while it is on.",
+        "condition": {
+          "field": "Hudu.CFEnabled",
+          "compareType": "is",
+          "compareValue": true
+        }
+      },
+      {
         "type": "datePicker",
         "name": "Hudu.NextSync",
         "label": "Reschedule next sync date",
@@ -1355,6 +1366,17 @@
         "label": "Behind a CF-ZTNA Tunnel",
         "condition": {
           "field": "CFZTNA.Enabled",
+          "compareType": "is",
+          "compareValue": true
+        }
+      },
+      {
+        "type": "password",
+        "name": "CFZTNA.APIKey",
+        "label": "CloudFlare Tunnel Service Account Client Secret",
+        "helperText": "Enter the client secret when you turn this option on, or when you change the URL while it is on.",
+        "condition": {
+          "field": "PWPush.CFEnabled",
           "compareType": "is",
           "compareValue": true
         }
