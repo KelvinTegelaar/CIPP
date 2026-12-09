@@ -326,6 +326,6 @@ const RestoreBackupForm = () => {
   );
 };
 
-RestoreBackupForm.getLayout = (page) => <DashboardLayout>{page}</DashboardLayout>;
+RestoreBackupForm.getLayout = (page) => <DashboardLayout allTenantsSupport={false}>{page}</DashboardLayout>;
 
 export default RestoreBackupForm;
