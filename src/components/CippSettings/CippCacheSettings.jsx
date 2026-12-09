@@ -1,54 +1,28 @@
 import { Button, SvgIcon, Typography } from "@mui/material";
 import { CippIcons } from "../../utils/icon-registry";
 import CippButtonCard from "../CippCards/CippButtonCard";
-import { ApiPostCall } from "../../api/ApiCall";
 import { CippApiDialog } from "../CippComponents/CippApiDialog";
 import { useDialog } from "../../hooks/use-dialog";
 
 const CippCacheSettings = () => {
   const createDialog = useDialog();
-  const resolverChange = ApiPostCall({
-    datafromUrl: true,
-  });
-
-  const handleCacheClear = (type) => {
-    var data = {
-      ClearCache: true,
-    };
-    if (type === "Tenant") {
-      data.TenantsOnly = true;
-    }
-
-    resolverChange.mutate({
-      url: "/api/ListTenants",
-      data: data,
-    });
-  };
-
-  const CacheButtons = () => {
-    return (
-      <>
-        <Button
-          variant="contained"
-          size="small"
-          onClick={createDialog.handleOpen}
-          disabled={resolverChange.isPending}
-        >
-          <SvgIcon fontSize="small" style={{ marginRight: 4 }}>
-            <CippIcons.TrashIcon />
-          </SvgIcon>
-          Clear Cache
-        </Button>
-      </>
-    );
-  };
-
   return (
     <>
       <CippButtonCard
         title="Cache"
         cardSx={{ display: "flex", flexDirection: "column", height: "100%" }}
-        CardButton={<CacheButtons />}
+        CardButton={
+          <Button
+            variant="contained"
+            size="small"
+            onClick={createDialog.handleOpen}
+          >
+            <SvgIcon fontSize="small" style={{ marginRight: 4 }}>
+              <CippIcons.TrashIcon />
+            </SvgIcon>
+            Clear Cache
+          </Button>
+        }
       >
         <Typography variant="body2">
           Use this button to clear the caches used by CIPP. This will slow down some aspects of the
@@ -66,11 +40,11 @@ const CippCacheSettings = () => {
           },
         ]}
         api={{
-          url: "/api/ListTenants",
+          url: "/api/ExecClearCache",
           confirmText:
             "This will clear the cache used by CIPP. This will slow down some aspects of the application, and should only be used when instructed to do so by support. This will delete any cache tables including pending audit logs that have not yet been processed. Are you sure you want to continue?",
           type: "POST",
-          data: { ClearCache: true },
+          data: {},
           replacementBehaviour: "removeNulls",
         }}
         row={{}}
