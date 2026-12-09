@@ -53,6 +53,7 @@ import { CippFormTemplateTenantSelector } from '../../../../components/CippCompo
 import CippBaselineWhatIfReport, {
   describeStageConditions,
 } from '../../../../components/CippBaselines/CippBaselineWhatIfReport'
+import { CippBaselineNextRun } from '../../../../components/CippBaselines/CippBaselineNextRun'
 import CippBaselineStandardSettings, {
   variableValuesFromExpected,
 } from '../../../../components/CippBaselines/CippBaselineStandardSettings'
@@ -2541,7 +2542,7 @@ const Page = () => {
   ]
 
   // Page-level view selector, shown above the score bar and table.
-  const modeToggle = (
+  const viewToggle = (
     <ToggleButtonGroup
       value={viewMode}
       exclusive
@@ -2604,6 +2605,19 @@ const Page = () => {
         </Tooltip>
       </ToggleButton>
     </ToggleButtonGroup>
+  )
+
+  const modeToggle = (
+    <Stack
+      direction="row"
+      spacing={2}
+      useFlexGap
+      // Takes the space the buttons beside it leave, so the countdown wraps before they do.
+      sx={{ alignItems: 'center', flexWrap: 'wrap', flex: '1 1 0', minWidth: 0 }}
+    >
+      {viewToggle}
+      <CippBaselineNextRun />
+    </Stack>
   )
 
   const rolloutCard = (
