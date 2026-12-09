@@ -39,7 +39,7 @@ import { useDialog } from '../../../hooks/use-dialog'
 import { CippFormTenantSelector } from '../../../components/CippComponents/CippFormTenantSelector'
 import CippBaselineStandardItem from '../../../components/CippBaselines/CippBaselineStandardItem'
 import CippBaselineStandardDialog from '../../../components/CippBaselines/CippBaselineStandardDialog'
-import { switchVariableProblem } from '../../../components/CippBaselines/CippBaselineStandardSettings'
+import { variableBindingProblem } from '../../../components/CippBaselines/CippBaselineStandardSettings'
 import { useCustomVariableOptions } from '../../../hooks/use-custom-variables'
 import { PermissionButton } from '../../../utils/permissions'
 import { ApiGetCall, ApiPostCall } from '../../../api/ApiCall'
@@ -1535,7 +1535,7 @@ const Page = () => {
     }
   }
   // Save reads the stage forms without validating them, and collapsed standards never mount their
-  // fields, so a switch bound to a missing or non-boolean variable is caught here instead.
+  // fields, so a field bound to a missing or wrongly typed variable is caught here instead.
   const handleSave = () => {
     const problems =
       allCustomVariables.isLoading || allCustomVariables.isError
@@ -1545,10 +1545,11 @@ const Page = () => {
               const definition = catalogByName[entry.standard]
               return Object.entries(entry.variables).flatMap(([key, value]) => {
                 const variable = definition?.variables?.[key]
-                if (variable?.type !== 'switch' || variable.locked) return []
-                const problem = switchVariableProblem(
+                if (!['switch', 'number'].includes(variable?.type) || variable.locked) return []
+                const problem = variableBindingProblem(
                   value,
-                  allCustomVariables.options
+                  allCustomVariables.options,
+                  variable.type
                 )
                 return problem
                   ? [`Stage ${stageIndex + 1}, ${definition.label ?? entry.standard}, ${variable.label}: ${problem}`]
