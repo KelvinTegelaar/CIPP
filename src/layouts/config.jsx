@@ -711,12 +711,6 @@ export const nativeMenuItems = [
             permissions: ['Endpoint.MEM.*'],
           },
           {
-            title: 'Setting Search',
-            path: '/endpoint/MEM/setting-search',
-            docsPath: 'endpoint/mem/setting-search',
-            permissions: ['Endpoint.MEM.*'],
-          },
-          {
             title: 'Policy Failures',
             path: '/endpoint/MEM/policy-failures',
             docsPath: 'endpoint/mem/policy-failures',
@@ -1271,6 +1265,18 @@ export const nativeMenuItems = [
             docsPath: 'tools/intune-tools/compare-policies',
             permissions: ['Endpoint.MEM.*'],
             scope: 'global',
+          },
+          {
+            title: 'Policy Conflict Check',
+            path: '/endpoint/MEM/conflict-check',
+            docsPath: 'tools/intune-tools/conflict-check',
+            permissions: ['Endpoint.MEM.*'],
+          },
+          {
+            title: 'Setting Search',
+            path: '/endpoint/MEM/setting-search',
+            docsPath: 'tools/intune-tools/setting-search',
+            permissions: ['Endpoint.MEM.*'],
           },
         ],
       },
