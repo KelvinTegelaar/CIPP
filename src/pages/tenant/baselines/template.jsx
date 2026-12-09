@@ -331,7 +331,9 @@ const StagePanel = ({
       value: true,
     },
     { label: 'Alert on new deviation', field: 'alertEnabled', value: true },
+    { label: 'No alert on new deviation', field: 'alertEnabled', value: false },
     { label: 'Alert when remediated', field: 'alertOnRemediate', value: true },
+    { label: 'No alert when remediated', field: 'alertOnRemediate', value: false },
   ]
   const applyPostureToAll = (field, value) => {
     // Force the value onto every standard: dirty + touched so the form registers
