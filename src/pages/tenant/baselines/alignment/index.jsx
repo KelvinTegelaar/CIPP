@@ -33,7 +33,8 @@ import {
   TimelineSeparator,
 } from '@mui/lab'
 import { Grid } from '@mui/system'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/router'
 import NextLink from 'next/link'
 import { Layout as DashboardLayout } from '../../../../layouts/index'
@@ -434,7 +435,13 @@ const historyEventMessage = (event) => {
 const StandardRunHistory = ({ tenantFilter, standardName, children }) => {
   const runs = ApiGetCall({
     url: '/api/ListBaselineAlignment',
-    data: { tenantFilter, history: true, standard: standardName, pageSize: 5 },
+    data: {
+      tenantFilter,
+      history: true,
+      standard: standardName,
+      pageSize: 5,
+      InvalidateCIPPCache: true,
+    },
     queryKey: `ListBaselineAlignment-${tenantFilter}-history-${standardName}`,
     waiting: !!tenantFilter && !!standardName,
   })
@@ -726,6 +733,19 @@ const jsonBox = (value, isCompliant) => (
 
 const VIEW_MODES = ['tenant', 'standard', 'template', 'history']
 
+// The baseline run the tracker follows. Kept outside the component because a tenant switch
+// remounts the page; released when the run ends.
+let trackedRun = null
+const trackedRunListeners = new Set()
+const setTrackedRun = (queueId) => {
+  trackedRun = queueId
+  trackedRunListeners.forEach((listener) => listener())
+}
+const subscribeTrackedRun = (listener) => {
+  trackedRunListeners.add(listener)
+  return () => trackedRunListeners.delete(listener)
+}
+
 const Page = () => {
   const pageTitle = 'Baseline Alignment'
   const router = useRouter()
@@ -797,20 +817,33 @@ const Page = () => {
 
   // Refetch everything baseline-related after any triage/run/override action:
   // the wildcard invalidates every ListBaseline* query, including the '-table'
-  // keys the table instances register. The queue key re-discovers the run a
-  // Compare/Remediate/Run action just started, so the progress tracker appears.
-  const relatedQueryKeys = ['ListBaseline*', 'ListCippQueue-BaselineRun']
+  // keys the table instances register.
+  const relatedQueryKeys = ['ListBaseline*']
 
-  // Live run progress: baseline runs tag their queue entry with this reference;
-  // the newest one drives the tracker chip next to the view toggle.
+  // Live run progress: the tracker follows the run this page last started. After a
+  // reload it picks up a baseline run of the caller's that is still going (only those are
+  // Cancellable), found by the name Start-CIPPBaselineOrchestrator gives its queue entry.
+  const queryClient = useQueryClient()
+  const trackedQueueId = useSyncExternalStore(
+    subscribeTrackedRun,
+    () => trackedRun,
+    () => null
+  )
+  const trackRun = (result) => {
+    if (result?.Metadata?.QueueId) setTrackedRun(result.Metadata.QueueId)
+  }
   const baselineQueues = ApiGetCall({
     url: '/api/ListCippQueue',
-    data: { Reference: 'BaselineRun' },
-    queryKey: 'ListCippQueue-BaselineRun',
+    queryKey: 'CippQueue-own',
+    staleTime: 0,
   })
-  const latestBaselineQueueId = Array.isArray(baselineQueues.data)
-    ? baselineQueues.data[0]?.RowKey
-    : baselineQueues.data?.RowKey
+  const ownRunningQueueId = [baselineQueues.data]
+    .flat()
+    .find((queue) => queue?.Cancellable && String(queue.Name).startsWith('Baseline '))?.QueueId
+  // Held until the tracker itself sees the run end, so a list refresh cannot withdraw it early.
+  useEffect(() => {
+    if (ownRunningQueueId && !trackedRun) setTrackedRun(ownRunningQueueId)
+  }, [ownRunningQueueId])
 
   // Deep link support: /tenant/baselines/alignment?status=Drift lands with the
   // table pre-filtered (the Fleet Overview tiles link here).
@@ -820,7 +853,8 @@ const Page = () => {
 
   const resolvedApi = ApiGetCall({
     url: '/api/ListBaselineAlignment',
-    data: { tenantFilter: currentTenant },
+    // Run results are written in the background, so a cached response would show the state before the run.
+    data: { tenantFilter: currentTenant, InvalidateCIPPCache: true },
     queryKey: `ListBaselineAlignment-${currentTenant}`,
     waiting:
       (isTenantView || viewMode === 'history') &&
@@ -872,6 +906,7 @@ const Page = () => {
     data: {
       tenantFilter: currentTenant,
       history: true,
+      InvalidateCIPPCache: true,
       since: historySince,
       pageSize: 500,
       standard: historyFilters.standard.join(','),
@@ -987,6 +1022,7 @@ const Page = () => {
       label: 'Compare Now',
       type: 'POST',
       url: '/api/ExecBaselineRun',
+      onSuccess: trackRun,
       icon: <CippIcons.Compare />,
       color: 'info',
       data: {
@@ -1007,6 +1043,7 @@ const Page = () => {
       label: 'Remediate Now',
       type: 'POST',
       url: '/api/ExecBaselineRun',
+      onSuccess: trackRun,
       icon: <CippIcons.PlayArrow />,
       color: 'success',
       // One request per tenant: the backend refuses a second CA deploy for a tenant while one runs.
@@ -1237,6 +1274,7 @@ const Page = () => {
       label: 'Deploy To All Tenants',
       type: 'POST',
       url: '/api/ExecBaselineRun',
+      onSuccess: trackRun,
       icon: <CippIcons.PlayArrow />,
       color: 'success',
       data: {
@@ -1272,6 +1310,7 @@ const Page = () => {
       label: 'Compare All Tenants',
       type: 'POST',
       url: '/api/ExecBaselineRun',
+      onSuccess: trackRun,
       icon: <CippIcons.Compare />,
       color: 'info',
       data: {
@@ -2266,6 +2305,7 @@ const Page = () => {
       label: 'Run Baseline Now',
       type: 'POST',
       url: '/api/ExecBaselineRun',
+      onSuccess: trackRun,
       icon: <CippIcons.PlayArrow />,
       color: 'info',
       data: { mode: '!run', templateId: 'GUID' },
@@ -2616,6 +2656,20 @@ const Page = () => {
       sx={{ alignItems: 'center', flexWrap: 'wrap', flex: '1 1 0', minWidth: 0 }}
     >
       {viewToggle}
+      <CippQueueTracker
+        queueId={trackedQueueId}
+        queryKey="BaselineRun"
+        title="Baseline Run"
+        onQueueComplete={() => {
+          if (trackedRun === trackedQueueId) setTrackedRun(null)
+          queryClient.invalidateQueries({
+            predicate: (query) =>
+              ['ListBaseline', 'CippQueue-own'].some((key) =>
+                String(query.queryKey?.[0]).startsWith(key)
+              ),
+          })
+        }}
+      />
       <CippBaselineNextRun />
     </Stack>
   )
@@ -3658,11 +3712,6 @@ const Page = () => {
                 >
                   Run All Assigned Baselines
                 </Button>
-                <CippQueueTracker
-                  queueId={latestBaselineQueueId}
-                  queryKey={`ListBaselineAlignment-${currentTenant}`}
-                  title="Baseline Run"
-                />
                 <CippBaselineWhatIfReport
                   tenant={tenant}
                   stageStates={stageStates}
@@ -3703,6 +3752,7 @@ const Page = () => {
               title="Run All Assigned Baselines"
               api={{
                 url: '/api/ExecBaselineRun',
+                onSuccess: trackRun,
                 type: 'POST',
                 data: { mode: '!run', tenantFilter: 'tenantFilter' },
                 confirmText:
