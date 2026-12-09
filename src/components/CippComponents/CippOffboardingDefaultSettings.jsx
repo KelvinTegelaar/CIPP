@@ -294,6 +294,31 @@ export const CippOffboardingDefaultSettings = (props) => {
                   tenantFilter={tenantFilter}
                 />
                 {defaultLibrary?.value && <CippOneDriveCopyAlert />}
+                <Typography variant="subtitle2" sx={{ mt: 2, mb: 1 }}>
+                  Assign licences to leavers
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 1.5 }}>
+                  Pre-selects these licences in the offboarding wizard. They are kept when Remove
+                  Licenses is on.
+                </Typography>
+                <CippFormComponent
+                  type="autoComplete"
+                  name="offboardingDefaults.AddLicenses"
+                  label="Assign licences"
+                  placeholder="Leave blank if not needed"
+                  formControl={formControl}
+                  multiple={true}
+                  creatable={false}
+                  api={{
+                    tenantFilter: tenantFilter,
+                    url: '/api/ListLicenses',
+                    labelField: (option) => option.displayName || option.skuPartNumber,
+                    valueField: 'skuId',
+                    data: { IncludeExcluded: true },
+                    queryKey: 'ListLicenses-OffboardingDefault',
+                    showRefresh: true,
+                  }}
+                />
               </>
             )}
             <Typography variant="subtitle2" sx={{ mt: 2, mb: 1.5 }}>
