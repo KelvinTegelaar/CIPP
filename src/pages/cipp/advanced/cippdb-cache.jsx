@@ -8,6 +8,7 @@ import {
   Alert,
   Box,
   Button,
+  CircularProgress,
   Container,
   IconButton,
   InputAdornment,
@@ -37,6 +38,7 @@ import { CippApiResults } from '../../../components/CippComponents/CippApiResult
 import { CippHead } from '../../../components/CippComponents/CippHead'
 import { CippQueueTracker } from '../../../components/CippTable/CippQueueTracker'
 import cacheTypes from '../../../data/CIPPDBCacheTypes.json'
+import { CippIcons } from '../../../utils/icon-registry'
 import { isMultiTenant, tenantScope } from '../../../utils/tenant-selection'
 import {
   CACHE_CATEGORY_LABELS,
@@ -74,6 +76,9 @@ const Page = () => {
   const formControl = useForm({ mode: 'onChange' })
   const emptyDialog = useDialog()
   const syncDialog = useDialog()
+  const refreshAllDialog = useDialog()
+  const [refreshAllQueueId, setRefreshAllQueueId] = useState(null)
+  const [refreshAllActive, setRefreshAllActive] = useState(false)
   const [selectedType, setSelectedType] = useState(null)
   const [tableData, setTableData] = useState([])
   const [categoryFilter, setCategoryFilter] = useState('All')
@@ -306,9 +311,41 @@ const Page = () => {
   return (
     <Container maxWidth={false} sx={{ width: '100%' }}>
       <CippHead title={pageTitle} noTenant={true} />
-      <Typography variant="h4" gutterBottom>
-        {pageTitle}
-      </Typography>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}
+      >
+        <Typography variant="h4">{pageTitle}</Typography>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <CippQueueTracker
+            queueId={refreshAllQueueId}
+            queryKey="CIPPDBCacheRefreshAll"
+            title="Full Cache Refresh"
+            onQueueComplete={() => {
+              setRefreshAllActive(false)
+              handleLoad()
+            }}
+          />
+          <Button
+            variant="contained"
+            size="small"
+            disabled={refreshAllActive}
+            onClick={refreshAllDialog.handleOpen}
+            startIcon={
+              refreshAllActive ? (
+                <CircularProgress size={16} color="inherit" />
+              ) : (
+                <SvgIcon fontSize="small">
+                  <CippIcons.CloudSync />
+                </SvgIcon>
+              )
+            }
+          >
+            {refreshAllActive ? 'Refreshing All Caches' : 'Refresh All Caches'}
+          </Button>
+        </Stack>
+      </Stack>
       <Alert severity="warning" sx={{ mb: 2 }}>
         SuperAdmin tool for browsing and clearing CIPPDB reporting cache
         collections. Deletes are permanent until the next nightly or manual
@@ -467,6 +504,37 @@ const Page = () => {
           onSuccess: (result) => {
             if (result?.Metadata?.QueueId) {
               setSyncQueueId(result.Metadata.QueueId)
+            }
+          },
+        }}
+      />
+
+      <CippApiDialog
+        title="Refresh All Caches"
+        createDialog={refreshAllDialog}
+        fields={[]}
+        api={{
+          url: apiUrl,
+          confirmText: (
+            <Typography variant="body1">
+              Re-collect <strong>every cache type</strong> for{' '}
+              <strong>every tenant</strong> now? This is the same refresh that
+              runs every night. It runs in the background at low priority so
+              other work in CIPP goes first, and each tenant runs at most two
+              collections at a time. A large estate can take several hours. If a
+              refresh is already running, nothing new is started.
+            </Typography>
+          ),
+          type: 'POST',
+          // Not the header tenant: a tenant group selection would be refused by this endpoint
+          customDataformatter: () => ({
+            Action: 'RefreshAll',
+            TenantFilter: 'AllTenants',
+          }),
+          onSuccess: (result) => {
+            if (result?.Metadata?.QueueId) {
+              setRefreshAllQueueId(result.Metadata.QueueId)
+              setRefreshAllActive(true)
             }
           },
         }}
