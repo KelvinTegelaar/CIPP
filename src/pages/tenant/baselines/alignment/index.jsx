@@ -2432,8 +2432,8 @@ const Page = () => {
                     <Typography variant="caption" sx={{
                       color: "text.secondary"
                     }}>
-                      Entered{' '}
-                      {parseCippDate(state.enteredStageAt).toLocaleDateString()}
+                      {state.enteredStageAt &&
+                        `Entered ${parseCippDate(state.enteredStageAt).toLocaleDateString()}`}
                     </Typography>
                   </Box>
                   <Stack direction="row" spacing={1} sx={{
@@ -2717,8 +2717,8 @@ const Page = () => {
                   <Typography variant="caption" sx={{
                     color: "text.secondary"
                   }}>
-                    Entered{' '}
-                    {parseCippDate(state.enteredStageAt).toLocaleDateString()}
+                    {state.enteredStageAt &&
+                      `Entered ${parseCippDate(state.enteredStageAt).toLocaleDateString()}`}
                   </Typography>
                 </Box>
                 <Stack
