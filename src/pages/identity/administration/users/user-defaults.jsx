@@ -366,6 +366,7 @@ const Page = () => {
       url: '/api/AddUserDefaults',
       icon: <CippIcons.Edit />,
       setDefaultValues: true,
+      hideBulk: true,
       data: { GUID: 'GUID', tenantFilter: 'tenantFilter' },
       confirmText: 'Edit the template and click Confirm to save.',
       relatedQueryKeys: templateQueryKeys,
