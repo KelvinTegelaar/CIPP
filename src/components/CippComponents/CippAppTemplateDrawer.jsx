@@ -2,6 +2,7 @@ import React, { useEffect, useCallback, useState } from 'react'
 import { CippIcons } from '../../utils/icon-registry'
 import {
   Button,
+  CircularProgress,
   Divider,
   Typography,
   Chip,
@@ -12,6 +13,7 @@ import {
   ListItemSecondaryAction,
   Alert,
   Stack,
+  Tooltip,
 } from '@mui/material'
 import { Grid } from '@mui/system'
 import { useForm, useWatch } from 'react-hook-form'
@@ -22,6 +24,7 @@ import { CippApiResults } from './CippApiResults'
 import { ApiGetCall, ApiPostCall } from '../../api/ApiCall'
 import { CippAppPackageFields } from './CippAppPackageFields'
 import { CippMacAppPackageFields } from './CippMacAppPackageFields'
+import { downloadAppPackage } from '../../utils/intunewin-package'
 import edgeLanguageList from '../../data/edgeLanguageList.json'
 import officeLanguageList from '../../data/officeLanguageList.json'
 
@@ -129,6 +132,35 @@ export const CippAppTemplateDrawer = ({
 
   const ChocosearchResults = ApiPostCall({ urlFromData: true })
   const winGetSearchResults = ApiPostCall({ urlFromData: true })
+  const downloadCall = ApiPostCall({})
+  const [downloadingIndex, setDownloadingIndex] = useState(null)
+  const [downloadError, setDownloadError] = useState(null)
+
+  // Only a saved package can be downloaded; one uploaded in this session still has its packageUpload
+  const getSavedPackageId = (app) => {
+    if (app.appType !== 'win32PackageApp' && app.appType !== 'macOSPackageApp') return null
+    try {
+      const config = typeof app.config === 'string' ? JSON.parse(app.config) : app.config
+      return config?.packageId && !config?.packageUpload ? config.packageId : null
+    } catch {
+      return null
+    }
+  }
+
+  const handleDownloadApp = async (index, packageId) => {
+    setDownloadingIndex(index)
+    setDownloadError(null)
+    try {
+      await downloadAppPackage({
+        packageId,
+        post: (url, data) => downloadCall.mutateAsync({ url, data }),
+      })
+    } catch (error) {
+      setDownloadError(String(error?.response?.data?.Results ?? error?.message ?? 'Download failed'))
+    } finally {
+      setDownloadingIndex(null)
+    }
+  }
 
   const saveTemplate = ApiPostCall({
     urlFromData: true,
@@ -354,27 +386,53 @@ export const CippAppTemplateDrawer = ({
               <Typography variant="subtitle2" sx={{ mb: 1 }}>
                 Apps in this template:
               </Typography>
+              {downloadError && (
+                <Alert severity="error" sx={{ mb: 1 }} onClose={() => setDownloadError(null)}>
+                  {downloadError}
+                </Alert>
+              )}
               <List dense>
-                {apps.map((app, index) => (
-                  <ListItem key={index} divider>
-                    <Chip
-                      label={appTypeLabels[app.appType] || app.appType}
-                      size="small"
-                      color="primary"
-                      variant="outlined"
-                      sx={{ mr: 1 }}
-                    />
-                    <ListItemText primary={app.appName} />
-                    <ListItemSecondaryAction>
-                      <IconButton onClick={() => handleEditApp(index)} size="small">
-                        <CippIcons.Edit fontSize="small" />
-                      </IconButton>
-                      <IconButton edge="end" onClick={() => handleRemoveApp(index)} size="small">
-                        <CippIcons.Delete fontSize="small" />
-                      </IconButton>
-                    </ListItemSecondaryAction>
-                  </ListItem>
-                ))}
+                {apps.map((app, index) => {
+                  const savedPackageId = getSavedPackageId(app)
+                  return (
+                    <ListItem key={index} divider>
+                      <Chip
+                        label={appTypeLabels[app.appType] || app.appType}
+                        size="small"
+                        color="primary"
+                        variant="outlined"
+                        sx={{ mr: 1 }}
+                      />
+                      <ListItemText primary={app.appName} />
+                      <ListItemSecondaryAction>
+                        {savedPackageId && (
+                          <Tooltip title="Download installer">
+                            <span>
+                              <IconButton
+                                aria-label="Download installer"
+                                onClick={() => handleDownloadApp(index, savedPackageId)}
+                                disabled={downloadingIndex !== null}
+                                size="small"
+                              >
+                                {downloadingIndex === index ? (
+                                  <CircularProgress size={16} />
+                                ) : (
+                                  <CippIcons.Download fontSize="small" />
+                                )}
+                              </IconButton>
+                            </span>
+                          </Tooltip>
+                        )}
+                        <IconButton onClick={() => handleEditApp(index)} size="small">
+                          <CippIcons.Edit fontSize="small" />
+                        </IconButton>
+                        <IconButton edge="end" onClick={() => handleRemoveApp(index)} size="small">
+                          <CippIcons.Delete fontSize="small" />
+                        </IconButton>
+                      </ListItemSecondaryAction>
+                    </ListItem>
+                  )
+                })}
               </List>
             </Grid>
           )}

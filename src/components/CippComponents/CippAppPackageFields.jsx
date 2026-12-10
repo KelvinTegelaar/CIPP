@@ -1,12 +1,20 @@
 import { useRef, useState } from 'react'
-import { Alert, LinearProgress, Typography } from '@mui/material'
+import {
+  Alert,
+  Button,
+  CircularProgress,
+  LinearProgress,
+  Typography,
+} from '@mui/material'
 import { Grid } from '@mui/system'
+import { CippIcons } from '../../utils/icon-registry'
 import CippFormComponent from './CippFormComponent'
 import { CippFormCondition } from './CippFormCondition'
 import { LinearProgressWithLabel } from '../linearProgressWithLabel'
 import { ApiPostCall } from '../../api/ApiCall'
 import {
   blobToBase64,
+  downloadAppPackage,
   msiInfoFromProperties,
   packageInstaller,
   readIntuneWinPackage,
@@ -68,9 +76,33 @@ export const CippAppPackageFields = ({ formControl, onBusyChange }) => {
     error: null,
   })
   const uploadCall = ApiPostCall({})
+  const [downloading, setDownloading] = useState(false)
   const packageInfo = formControl.watch('packageInfo')
+  const packageId = formControl.watch('packageId')
+  const packageUpload = formControl.watch('packageUpload')
   // What the last file filled in, so a replacement file can tell untouched values from edited ones
   const lastFilled = useRef(null)
+
+  const handleDownload = async () => {
+    if (!packageId) return
+    setDownloading(true)
+    setUpload((prev) => ({ ...prev, error: null }))
+    try {
+      await downloadAppPackage({
+        packageId,
+        post: (url, data) => uploadCall.mutateAsync({ url, data }),
+      })
+    } catch (error) {
+      setUpload((prev) => ({
+        ...prev,
+        error: String(
+          error?.response?.data?.Results ?? error?.message ?? 'Download failed'
+        ),
+      }))
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   const handlePackage = async (file) => {
     formControl.setValue('packageFile', null)
@@ -202,7 +234,28 @@ export const CippAppPackageFields = ({ formControl, onBusyChange }) => {
       )}
       {packageInfo && upload.progress === null && !upload.packaging && (
         <Grid size={{ xs: 12 }}>
-          <Alert severity="success">
+          <Alert
+            severity="success"
+            action={
+              packageId && !packageUpload ? (
+                <Button
+                  color="inherit"
+                  size="small"
+                  onClick={handleDownload}
+                  disabled={downloading}
+                  startIcon={
+                    downloading ? (
+                      <CircularProgress size={14} color="inherit" />
+                    ) : (
+                      <CippIcons.Download fontSize="small" />
+                    )
+                  }
+                >
+                  {downloading ? 'Preparing...' : 'Download'}
+                </Button>
+              ) : null
+            }
+          >
             {packageInfo.fileName} ({(packageInfo.size / 1048576).toFixed(1)}{' '}
             MB), setup file {packageInfo.setupFile}
             {packageInfo.msiProductCode

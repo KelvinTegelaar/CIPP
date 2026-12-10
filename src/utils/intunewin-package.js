@@ -190,6 +190,36 @@ export const packageInstaller = async ({
   )
 }
 
+// Asks CIPP for a download link to a saved app package, waiting while CIPP decrypts it, then starts the download.
+// A recent decrypted copy is reused, so the link usually comes back from the first request.
+export const downloadAppPackage = async ({
+  packageId,
+  post,
+  pollMs = 2000,
+  timeoutMs = 30 * 60 * 1000,
+}) => {
+  let result = (await post('/api/ExecDownloadAppPackage', { packageId }))?.data
+    ?.Results
+  for (const start = Date.now(); !result?.url;) {
+    if (Date.now() - start >= timeoutMs)
+      throw new Error(
+        'Preparing the installer timed out. Check the logbook for errors.'
+      )
+    await new Promise((resolve) => setTimeout(resolve, pollMs))
+    result = (
+      await post('/api/ExecDownloadAppPackage', { packageId, status: true })
+    )?.data?.Results
+  }
+  const link = document.createElement('a')
+  link.href = result.url
+  link.download = result.fileName || ''
+  link.rel = 'noopener noreferrer'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  return result
+}
+
 // The Detection.xml MsiInfo values IntuneWinAppUtil would write for an .msi
 export const msiInfoFromProperties = (properties) => ({
   MsiProductCode: properties.ProductCode,
