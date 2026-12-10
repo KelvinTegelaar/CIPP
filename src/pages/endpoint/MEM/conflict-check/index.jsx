@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Alert, Button, Chip } from '@mui/material'
 import { Grid } from '@mui/system'
 import { useForm, useWatch } from 'react-hook-form'
@@ -8,7 +8,15 @@ import CippButtonCard from '../../../../components/CippCards/CippButtonCard'
 import CippFormComponent from '../../../../components/CippComponents/CippFormComponent'
 import { CippIcons } from '../../../../utils/icon-registry'
 import { useSettings } from '../../../../hooks/use-settings'
-import { ApiPostCall } from '../../../../api/ApiCall'
+import { CippAutoComplete } from '../../../../components/CippComponents/CippAutocomplete'
+import { usePermissions } from '../../../../hooks/use-permissions.js'
+import { ApiGetCall, ApiPostCall } from '../../../../api/ApiCall'
+import {
+  baselineTemplateIds,
+  hasIntuneTemplates,
+  isCatalogTemplate,
+  splitCheckable,
+} from '../../../../utils/intune-conflict-sources'
 import { getCippError } from '../../../../utils/get-cipp-error'
 
 const STATUS = {
@@ -17,6 +25,13 @@ const STATUS = {
   Duplicate: { color: 'info', count: 'duplicates' },
 }
 const STATUSES = Object.keys(STATUS)
+const templateName = (template) => template.Displayname || template.displayName
+const templateOption = (template) => ({
+  label: templateName(template),
+  value: template.GUID,
+})
+const loaded = (call) => call.isSuccess && Array.isArray(call.data)
+const list = (call) => (loaded(call) ? call.data : [])
 const COLUMNS = [
   'Status',
   'SettingName',
@@ -52,6 +67,57 @@ const Page = () => {
     control: formControl.control,
     name: 'templates',
   })
+
+  const canReadBaselines = usePermissions().checkPermissions([
+    'Tenant.Baselines.Read',
+  ])
+  const templateCall = ApiGetCall({
+    url: '/api/ListIntuneTemplates',
+    queryKey: 'ListIntuneTemplates-conflict-check-list',
+  })
+  const packageCall = ApiGetCall({
+    url: '/api/ListIntuneTemplates?mode=Tag',
+    queryKey: 'ListIntuneTemplates-conflict-check-tags',
+  })
+  const baselineCall = ApiGetCall({
+    url: '/api/ListBaselines',
+    queryKey: 'ListBaselines',
+    waiting: canReadBaselines,
+  })
+  const allTemplates = list(templateCall)
+  const packages = list(packageCall)
+  const baselines = list(baselineCall).filter(hasIntuneTemplates)
+  // A list that failed to load would add only part of a package or baseline
+  const canAddPackage = loaded(templateCall) && loaded(packageCall)
+  const canAddBaseline = canAddPackage && loaded(baselineCall)
+  const failedLists = [
+    [templateCall, 'templates'],
+    [packageCall, 'packages'],
+    [baselineCall, 'baselines'],
+  ]
+    .filter(([call]) => call.isError || (call.isSuccess && !loaded(call)))
+    .map(([, name]) => name)
+
+  // The pickers are uncontrolled: `run` remounts them to show the added templates
+  const [added, setAdded] = useState({ run: 0 })
+  const addTemplates = (source, ids) => {
+    const { checkable, skipped, missing } = splitCheckable(ids, allTemplates)
+    const current = formControl.getValues('templates') ?? []
+    const fresh = checkable.filter(
+      (template) => !current.some((item) => item.value === template.GUID)
+    )
+    formControl.setValue('templates', [
+      ...current,
+      ...fresh.map(templateOption),
+    ])
+    setAdded((previous) => ({
+      run: previous.run + 1,
+      source,
+      count: fresh.length,
+      skipped: skipped.map(templateName),
+      missing,
+    }))
+  }
 
   const checkCall = ApiPostCall({ relatedQueryKeys: [] })
   // A result or error only describes the tenant and templates it was run for
@@ -102,22 +168,11 @@ const Page = () => {
               label="Templates to check"
               multiple={true}
               creatable={false}
-              api={{
-                url: '/api/ListIntuneTemplates',
-                queryKey: 'ListIntuneTemplates-conflict-check',
-                labelField: (item) => item.Displayname || item.displayName,
-                valueField: 'GUID',
-                dataFilter: (options) =>
-                  options.filter(
-                    // Older templates have no Type: keep those holding catalog settings
-                    (option) =>
-                      option.rawData?.Type
-                        ? option.rawData.Type === 'Catalog'
-                        : `${option.rawData?.RAWJson}`.includes(
-                            'settingInstance'
-                          )
-                  ),
-              }}
+              key={added.run}
+              options={allTemplates
+                .filter(isCatalogTemplate)
+                .map(templateOption)}
+              isFetching={templateCall.isFetching}
             />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
@@ -131,8 +186,79 @@ const Page = () => {
               {checkCall.isPending ? 'Checking...' : 'Check for conflicts'}
             </Button>
           </Grid>
+          <Grid size={{ xs: 12, md: 4 }}>
+            <CippAutoComplete
+              key={added.run}
+              label="Add all templates from a package"
+              disabled={!canAddPackage}
+              multiple={false}
+              creatable={false}
+              options={packages.map((item) => ({
+                label: item.label,
+                value: item.value,
+              }))}
+              isFetching={packageCall.isFetching || templateCall.isFetching}
+              onChange={(picked) => {
+                const match = packages.find(
+                  (item) => item.value === picked?.value
+                )
+                if (!match) return
+                addTemplates(
+                  `the package ${match.value}`,
+                  (match.templates ?? []).map((template) => template.GUID)
+                )
+              }}
+            />
+          </Grid>
+          {canReadBaselines && (
+            <Grid size={{ xs: 12, md: 4 }}>
+              <CippAutoComplete
+                key={added.run}
+                label="Add all templates from a baseline"
+                disabled={!canAddBaseline}
+                multiple={false}
+                creatable={false}
+                options={baselines.map((item) => ({
+                  label: item.baselineName || item.templateName,
+                  value: item.GUID,
+                }))}
+                isFetching={
+                  baselineCall.isFetching ||
+                  packageCall.isFetching ||
+                  templateCall.isFetching
+                }
+                onChange={(picked) => {
+                  const match = baselines.find(
+                    (item) => item.GUID === picked?.value
+                  )
+                  if (!match) return
+                  addTemplates(
+                    `the baseline ${match.baselineName || match.templateName}`,
+                    baselineTemplateIds(match, packages)
+                  )
+                }}
+              />
+            </Grid>
+          )}
         </Grid>
       </CippButtonCard>
+      {failedLists.length > 0 && (
+        <Alert severity="error">
+          Could not load the list of {failedLists.join(' and ')}. Reload the
+          page to try again.
+        </Alert>
+      )}
+      {added.source && (
+        <Alert severity="info">
+          {added.count
+            ? `Added ${added.count} ${added.count === 1 ? 'template' : 'templates'} from ${added.source}.`
+            : `No new templates to add from ${added.source}.`}
+          {added.skipped.length > 0 &&
+            ` Skipped ${added.skipped.length} that cannot be checked, because only settings catalog and endpoint security templates can: ${added.skipped.join(', ')}.`}
+          {added.missing > 0 &&
+            ` ${added.missing} ${added.missing === 1 ? 'template it refers to was' : 'templates it refers to were'} not found in CIPP and could not be added.`}
+        </Alert>
+      )}
       {checkCall.isError && current && (
         <Alert severity="error">{getCippError(checkCall.error)}</Alert>
       )}
