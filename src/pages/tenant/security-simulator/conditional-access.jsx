@@ -210,7 +210,7 @@ const Page = () => {
                           Export CSV
                         </Button>
                       }
-                      subheader={`${counts?.policyCount ?? 0} policies · ${counts?.enabledCount ?? 0} enforced · ${counts?.reportOnlyCount ?? 0} report-only · ${counts?.disabledCount ?? 0} disabled. Personas come from how each policy targets identities; hover a cell for the policies behind it.${counts?.licenses?.hasEntraIdP2 === false ? ' Risk-based controls are excluded: this tenant has no Entra ID P2 license.' : ''}`}
+                      subheader={`${counts?.policyCount ?? 0} policies · ${counts?.enabledCount ?? 0} enforced · ${counts?.reportOnlyCount ?? 0} report-only · ${counts?.disabledCount ?? 0} disabled. Personas come from how each policy targets identities; hover a cell for the policies behind it. Partly covered means some guest types or external organizations are exempt.${counts?.licenses?.hasEntraIdP2 === false ? ' Risk-based controls are excluded: this tenant has no Entra ID P2 license.' : ''}`}
                       slotProps={{ subheader: { variant: 'caption' } }}
                     />
                     <Divider />
