@@ -11,6 +11,7 @@ import { useSettings } from "../../../../../hooks/use-settings";
 import { useRouter } from "next/router";
 import { ApiGetCall } from "../../../../../api/ApiCall";
 import countryList from "../../../../../data/countryList.json";
+import { workTimeOptions } from "../../../../../utils/get-onboarding-fixes";
 import timezoneList from "../../../../../data/timezoneList.json";
 
 // Work days options
@@ -229,8 +230,8 @@ const EditRoomMailbox = () => {
 
         // Calendar Configuration
         WorkDays: values.WorkDays?.map((day) => day.value).join(","),
-        WorkHoursStartTime: values.WorkHoursStartTime,
-        WorkHoursEndTime: values.WorkHoursEndTime,
+        WorkHoursStartTime: values.WorkHoursStartTime?.value || values.WorkHoursStartTime,
+        WorkHoursEndTime: values.WorkHoursEndTime?.value || values.WorkHoursEndTime,
         WorkingHoursTimeZone: values.WorkingHoursTimeZone?.value || values.WorkingHoursTimeZone,
       })}
     >
@@ -481,7 +482,10 @@ const EditRoomMailbox = () => {
           </Grid>
           <Grid size={{ md: 4, xs: 12 }}>
             <CippFormComponent
-              type="time"
+              type="autoComplete"
+              options={workTimeOptions}
+              multiple={false}
+              creatable={false}
               label="Work Hours Start"
               name="WorkHoursStartTime"
               formControl={formControl}
@@ -489,7 +493,10 @@ const EditRoomMailbox = () => {
           </Grid>
           <Grid size={{ md: 4, xs: 12 }}>
             <CippFormComponent
-              type="time"
+              type="autoComplete"
+              options={workTimeOptions}
+              multiple={false}
+              creatable={false}
               label="Work Hours End"
               name="WorkHoursEndTime"
               formControl={formControl}
