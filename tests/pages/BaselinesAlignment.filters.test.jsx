@@ -216,4 +216,29 @@ describe('Baseline Alignment tab - by-standard filters', () => {
     const { container } = renderWithProviders(<>{drawer.children(unknown)}</>)
     expect(container.textContent).not.toContain('Blocks legacy sign-in.')
   }, 30000)
+
+  it('offers a tenant override for a standard that has no settings', () => {
+    const catalogResult = getResult({
+      data: [{ name: 'EnablePronouns', label: 'Enable pronouns' }],
+    })
+    const alignment = getResult({
+      data: { rows: [{ standardName: 'EnablePronouns' }] },
+    })
+    api.get = (opts) =>
+      opts?.url === '/api/ListBaselineStandards'
+        ? catalogResult
+        : opts?.url === '/api/ListBaselineAlignment'
+          ? alignment
+          : defaultGet(opts)
+    renderWithProviders(<Page />)
+
+    const override = dataTable.props.actions.find(
+      (action) => action.label === 'Create Tenant Override'
+    )
+    const row = { standardName: 'EnablePronouns', sourceTemplate: 'Baseline One' }
+    expect(override.condition(row)).toBe(true)
+    expect(
+      override.condition({ ...row, sourceTemplate: 'Tenant Override' })
+    ).toBe(false)
+  }, 30000)
 })

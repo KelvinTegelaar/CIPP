@@ -1196,9 +1196,9 @@ const Page = () => {
             <Typography variant="body2" sx={{
               color: "text.secondary"
             }}>
-              The settings below are pre-filled with what {row.sourceTemplate}{' '}
-              currently applies to this tenant. Saving creates a tenant-specific
-              override that replaces them.
+              {Object.keys(standard.variables ?? {}).length > 0
+                ? `The settings below are pre-filled with what ${row.sourceTemplate} currently applies to this tenant. Saving creates a tenant-specific override that replaces them.`
+                : `Saving creates a tenant-specific override that decides whether this standard is fixed automatically and alerted on for this tenant, whatever ${row.sourceTemplate} says.`}
             </Typography>
             <CippBaselineStandardSettings
               standard={standard}
@@ -1241,10 +1241,7 @@ const Page = () => {
       condition: (row) => {
         const standard = findDefinition(row.standardName)
         // An existing override is removed, not re-created.
-        return (
-          row.sourceTemplate !== 'Tenant Override' &&
-          Object.keys(standard?.variables ?? {}).length > 0
-        )
+        return Boolean(standard) && row.sourceTemplate !== 'Tenant Override'
       },
       hideCondition: (row) => isManualTaskRow(row),
     },
