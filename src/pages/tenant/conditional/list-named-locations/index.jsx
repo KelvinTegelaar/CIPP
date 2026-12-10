@@ -235,6 +235,7 @@ const Page = () => {
       title={pageTitle}
       apiUrl="/api/ListNamedLocations"
       actions={actions}
+      filters={[{ filterName: "Unused", value: [{ id: "isUsed", value: "No" }], type: "column" }]}
       cardButton={
         <>
           <Button component={Link} href="list-named-locations/add" startIcon={<CippIcons.LocationOn />}>
@@ -248,6 +249,8 @@ const Page = () => {
         "includeUnknownCountriesAndRegions",
         "isTrusted",
         "rangeOrLocation",
+        "isUsed",
+        "usedByPolicies",
         "modifiedDateTime",
         ...(multiTenant ? ["CacheTimestamp"] : []),
       ]}
