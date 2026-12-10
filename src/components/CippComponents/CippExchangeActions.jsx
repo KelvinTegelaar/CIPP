@@ -215,10 +215,12 @@ export const CippExchangeActions = () => {
       color: "primary",
     },
     {
-      label: "Edit permissions",
+      label: "Exchange Settings",
       link: "/identity/administration/users/user/exchange?userId=[ExternalDirectoryObjectId]",
-      color: "info",
-      icon: <CippIcons.Key />,
+      pinned: true,
+      multiPost: false,
+      color: "success",
+      icon: <CippIcons.Mail />,
     },
     {
       label: "Research Compromised Account",

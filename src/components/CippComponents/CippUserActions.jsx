@@ -571,7 +571,7 @@ export const useCippUserActions = () => {
       condition: () => canWriteUser,
     },
     {
-      label: 'Edit Mailbox',
+      label: 'Exchange Settings',
       link: '/identity/administration/users/user/exchange?userId=[id]',
       pinned: true,
       icon: <CippIcons.Mail />,
