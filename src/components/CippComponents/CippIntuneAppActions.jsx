@@ -357,6 +357,13 @@ export const useCippIntuneAppActions = () => {
       data: {
         ID: 'id',
       },
+      fields: [
+        {
+          type: 'switch',
+          name: 'RemoveRelationships',
+          label: 'Remove supersedence and dependency links before deleting',
+        },
+      ],
       confirmText: 'Are you sure you want to delete "[displayName]"?',
       icon: <CippIcons.Delete />,
       color: 'danger',
