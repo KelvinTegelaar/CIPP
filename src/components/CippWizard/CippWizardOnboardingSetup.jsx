@@ -39,10 +39,10 @@ const calendarLevels = [
   { value: 'AvailabilityOnly', label: 'Availability Only' },
 ]
 const mailboxAccess = [
-  ['accessNoAutomap', 'Grant Full Access (no automap)'],
-  ['accessAutomap', 'Grant Full Access (automap)'],
-  ['accessSendAs', 'Grant Send As Access'],
-  ['accessSendOnBehalf', 'Grant Send on Behalf Access'],
+  ['accessNoAutomap', "Give others Full Access to this user's mailbox (no automap)"],
+  ['accessAutomap', "Give others Full Access to this user's mailbox (automap)"],
+  ['accessSendAs', "Give others Send As on this user's mailbox"],
+  ['accessSendOnBehalf', "Give others Send on Behalf on this user's mailbox"],
 ]
 
 // Mailbox and OneDrive options the onboarding job runs once the user has a licence. The values
