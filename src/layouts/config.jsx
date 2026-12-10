@@ -520,6 +520,11 @@ export const nativeMenuItems = [
             permissions: ['Security.SensitivityLabel.*'],
           },
           {
+            title: 'Sensitivity Label Policies',
+            path: '/security/compliance/label-policies',
+            permissions: ['Security.SensitivityLabel.*'],
+          },
+          {
             title: 'Sensitivity Label Templates',
             path: '/security/compliance/labels-templates',
             permissions: ['Security.SensitivityLabel.*'],
