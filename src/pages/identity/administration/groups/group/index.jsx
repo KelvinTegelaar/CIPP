@@ -191,6 +191,8 @@ const Page = () => {
       }
     : null;
 
+  const isDynamicGroup = groupData?.groupTypes?.includes("DynamicMembership") ?? false;
+
   // Calculate group type for display
   const getGroupType = () => {
     if (!groupData) return "N/A";
@@ -836,6 +838,34 @@ const Page = () => {
                           </Typography>
                           <Typography variant="inherit">{getGroupType()}</Typography>
                         </Grid>
+                        <Grid size={{ xs: 12 }}>
+                          <Typography variant="inherit" gutterBottom sx={{
+                            color: "text.primary"
+                          }}>
+                            Membership Type:
+                          </Typography>
+                          <Typography variant="inherit">
+                            {isDynamicGroup ? "Dynamic" : "Assigned"}
+                            {isDynamicGroup && data?.membershipRuleProcessingState === "Paused"
+                              ? " (rule processing paused)"
+                              : ""}
+                          </Typography>
+                        </Grid>
+                        {isDynamicGroup && (
+                          <Grid size={{ xs: 12 }}>
+                            <Typography variant="inherit" gutterBottom sx={{
+                              color: "text.primary"
+                            }}>
+                              Membership Rule:
+                            </Typography>
+                            <Typography
+                              variant="inherit"
+                              sx={{ fontFamily: "monospace", wordBreak: "break-word", whiteSpace: "pre-wrap" }}
+                            >
+                              {data?.membershipRule || "N/A"}
+                            </Typography>
+                          </Grid>
+                        )}
                         <Grid size={{ xs: 12 }}>
                           <Typography variant="inherit" gutterBottom sx={{
                             color: "text.primary"
