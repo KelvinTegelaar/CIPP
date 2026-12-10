@@ -11,7 +11,9 @@ import { CippBulkInviteGuestDrawer } from '../../../../components/CippComponents
 import { CippBulkUserDrawer } from '../../../../components/CippComponents/CippBulkUserDrawer.jsx'
 import { CippAddUserDrawer } from '../../../../components/CippComponents/CippAddUserDrawer.jsx'
 import { CippApiLogsDrawer } from '../../../../components/CippComponents/CippApiLogsDrawer.jsx'
-import { Box } from '@mui/material'
+import { Box, Link } from '@mui/material'
+import NextLink from 'next/link'
+import { useMemo } from 'react'
 import { isMultiTenant } from '../../../../utils/tenant-selection'
 import { useUrlFilters } from '../../../../utils/url-filters'
 
@@ -21,13 +23,14 @@ const liveApiData = {
   manualPagination: true,
   $select:
     'id,accountEnabled,businessPhones,city,createdDateTime,companyName,country,department,displayName,faxNumber,givenName,isResourceAccount,jobTitle,mail,mailNickname,mobilePhone,officeLocation,otherMails,postalCode,preferredDataLocation,preferredLanguage,proxyAddresses,showInAddressList,state,streetAddress,surname,usageLocation,userPrincipalName,userType,assignedLicenses,licenseAssignmentStates,onPremisesSyncEnabled,OnPremisesImmutableId,onPremisesLastSyncDateTime,onPremisesDistinguishedName,onPremisesDomainName,onPremisesSamAccountName,onPremisesSecurityIdentifier,onPremisesUserPrincipalName,isHardDeleteProtectionEnabled',
+  $expand: 'manager($select=id,userPrincipalName,displayName)',
   $count: true,
   $orderby: 'displayName',
   $top: 999,
 }
 
 // Cached mode reads only the fields live mode selects; a cached user row is otherwise about twice as large
-const cachedApiData = { select: liveApiData.$select }
+const cachedApiData = { select: `${liveApiData.$select},manager` }
 
 const Page = () => {
   const userActions = useCippUserActions()
@@ -37,6 +40,31 @@ const Page = () => {
   const cardButtonPermissions = ['Identity.User.ReadWrite']
   // Dashboard tiles link in with ?filters=, e.g. the Guests tile.
   const urlFilters = useUrlFilters()
+
+  const cellRenderers = useMemo(
+    () => ({
+      'manager.displayName': (row, cell) => {
+        const rowTenant = isMultiTenant(tenant) ? row.Tenant : tenant
+        const isUserManager =
+          row.manager?.id &&
+          rowTenant &&
+          (!row.manager['@odata.type'] || row.manager['@odata.type'] === '#microsoft.graph.user')
+
+        return isUserManager ? (
+          <Link
+            component={NextLink}
+            href={`/identity/administration/users/user?userId=${encodeURIComponent(row.manager.id)}&tenantFilter=${encodeURIComponent(rowTenant)}`}
+            underline="hover"
+          >
+            {cell}
+          </Link>
+        ) : (
+          cell
+        )
+      },
+    }),
+    [tenant]
+  )
 
   // Cached mode reads the Users collection straight from the reporting database;
   // live mode keeps the Graph proxy below.
@@ -87,6 +115,7 @@ const Page = () => {
       'mail', // Mail
       'city', // City
       'department', // Department
+      'manager.displayName', // Manager
       'onPremisesLastSyncDateTime', // OnPrem Last Sync
       'onPremisesDistinguishedName', // OnPrem DN
       'otherMails', // Alternate Email Addresses
@@ -158,8 +187,10 @@ const Page = () => {
           'assignedLicenses',
           'licenseAssignmentStates',
           'userType',
+          'manager.displayName',
         ]}
         filters={[...filters, ...urlFilters]}
+        cellRenderers={cellRenderers}
       />
       {reportDB.syncDialog}
     </>

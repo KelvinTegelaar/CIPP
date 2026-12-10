@@ -170,6 +170,7 @@ export const CippTranslations = {
   FromIP: 'From IP',
   ToIP: 'To IP',
   'info.logoUrl': 'Logo',
+  'manager.displayName': 'Manager',
   'commitmentTerm.renewalConfiguration.renewalDate': 'Renewal Date',
   storageUsedInBytes: 'Storage Used',
   packageSizeInBytes: 'Package Size',
