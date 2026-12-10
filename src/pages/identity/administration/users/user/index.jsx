@@ -44,6 +44,8 @@ import { CippHead } from '../../../../../components/CippComponents/CippHead'
 import { usePermissions } from '../../../../../hooks/use-permissions'
 import { useDialog } from '../../../../../hooks/use-dialog'
 import { CippApiDialog } from '../../../../../components/CippComponents/CippApiDialog'
+import { CippUserAuditLogDialog } from '../../../../../components/CippComponents/CippUserAuditLogDialog'
+import { buildUserAuditFilter, toUserAuditRow } from '../../../../../utils/user-audit'
 
 // The only six values Graph accepts for userPreferredMethodForSecondaryAuthentication.
 // Shared by the "Set Default" dropdown, the default marker, and the system-preferred alert.
@@ -269,6 +271,7 @@ const Page = () => {
   const { userId } = router.query
   const [waiting, setWaiting] = useState(false)
   const [signInLogsDialogOpen, setSignInLogsDialogOpen] = useState(false)
+  const [auditLogDialogOpen, setAuditLogDialogOpen] = useState(false)
   const userActions = useCippUserActions()
   const { checkPermissions } = usePermissions()
   const canWriteRole = checkPermissions(['Identity.Role.ReadWrite'])
@@ -369,9 +372,14 @@ const Page = () => {
             url: `/auditLogs/signIns?$filter=(userId eq '${userId}')&$top=1`,
             method: 'GET',
           },
+          {
+            id: `directoryAudits-${userId}`,
+            url: `/auditLogs/directoryAudits?$filter=${encodeURIComponent(buildUserAuditFilter(userId, 30))}&$orderby=activityDateTime desc&$top=5`,
+            method: 'GET',
+          },
         ],
         tenantFilter,
-        noPaginateIds: ['signInLogs'],
+        noPaginateIds: ['signInLogs', `directoryAudits-${userId}`],
       },
     })
   }
@@ -472,6 +480,58 @@ const Page = () => {
     : []
 
   const data = userRequest.data?.[0]
+
+  // The id carries the user, so a response for the previously viewed user is never shown
+  const auditData = bulkData?.find((item) => item.id === `directoryAudits-${userId}`)
+  const auditFailed = signInRequest.isError || (auditData && auditData.status !== 200)
+  const auditLoading = !auditData && !signInRequest.isError
+  // Graph can return more rows than $top on this filter, so the preview is cut here
+  const auditEvents = (auditData?.body?.value ?? [])
+    .slice(0, 5)
+    .map((event) => toUserAuditRow(event, userId))
+  const latestAudit = auditEvents[0]
+  const latestAuditDate = latestAudit ? new Date(latestAudit.activityDateTime) : null
+  const auditLogItem = {
+    id: 1,
+    cardLabelBox: latestAuditDate
+      ? {
+          cardLabelBoxHeader: latestAuditDate.getDate().toString(),
+          cardLabelBoxText: latestAuditDate.toLocaleString('default', {
+            month: 'short',
+            year: 'numeric',
+          }),
+        }
+      : '-',
+    text: latestAudit
+      ? latestAudit.activityDisplayName
+      : auditLoading
+        ? 'Loading the latest changes'
+        : auditFailed
+          ? 'The audit log could not be loaded'
+          : 'No changes in the last 30 days',
+    subtext: latestAudit
+      ? `Changed by ${latestAudit.InitiatedBy}`
+      : auditLoading
+        ? 'The full audit log can be opened in the meantime'
+        : auditFailed
+          ? 'Open the audit log to try again'
+          : 'Nothing was changed on this account or by this user',
+    table: latestAudit
+      ? {
+          title: 'Latest Changes',
+          hideTitle: true,
+          simple: true,
+          data: auditEvents,
+          simpleColumns: [
+            'activityDateTime',
+            'activityDisplayName',
+            'Relation',
+            'InitiatedBy',
+            'Target',
+          ],
+        }
+      : undefined,
+  }
 
   // Prepare the sign-in log item
   let signInLogItem = null
@@ -1203,6 +1263,31 @@ const Page = () => {
                   items={signInLogItem ? [signInLogItem] : []}
                   isCollapsible={signInLogItem ? true : false}
                 />
+                <Stack
+                  direction="row"
+                  sx={{
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Typography variant="h6">Latest Changes</Typography>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={
+                      <SvgIcon fontSize="small">
+                        <CippIcons.EyeIcon />
+                      </SvgIcon>
+                    }
+                    onClick={() => setAuditLogDialogOpen(true)}
+                  >
+                    View Audit Log
+                  </Button>
+                </Stack>
+                <CippBannerListCard
+                  items={[auditLogItem]}
+                  isCollapsible={auditEvents.length > 0}
+                />
                 <Typography variant="h6">
                   Applied Conditional Access Policies
                 </Typography>
@@ -1272,6 +1357,15 @@ const Page = () => {
         userId={userId}
         tenantFilter={userSettingsDefaults.currentTenant}
       />
+      {/* Mounted per open, so the time window starts from now each time */}
+      {auditLogDialogOpen && (
+        <CippUserAuditLogDialog
+          open={true}
+          onClose={() => setAuditLogDialogOpen(false)}
+          userId={userId}
+          tenantFilter={router.query.tenantFilter ?? userSettingsDefaults.currentTenant}
+        />
+      )}
       <CippApiDialog
         createDialog={removeMethodDialog}
         title="Remove MFA Method"
