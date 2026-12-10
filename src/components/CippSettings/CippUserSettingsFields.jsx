@@ -90,6 +90,10 @@ const generalSwitches = [
     label: 'Show tenant names instead of domains in tables',
   },
   {
+    name: 'absoluteDates',
+    label: 'Show exact dates instead of relative dates in tables',
+  },
+  {
     name: 'portalLinks.Login_Hint',
     label: 'Preselect my account on Microsoft portal links (login_hint)',
   },

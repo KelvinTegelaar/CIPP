@@ -118,6 +118,7 @@ const initialSettings = {
   showAdvancedTools: false,
   persistFilters: false,
   showTenantNames: false,
+  absoluteDates: false,
   lastUsedFilters: {},
   breadcrumbMode: "hierarchical",
   bookmarkSidebar: true,

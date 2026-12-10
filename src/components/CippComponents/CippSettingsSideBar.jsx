@@ -41,6 +41,7 @@ export const CippSettingsSideBar = (props) => {
       // Table Filter Preferences
       persistFilters: formValues.persistFilters,
       showTenantNames: formValues.showTenantNames,
+      absoluteDates: formValues.absoluteDates,
 
       // Navigation Settings
       bookmarkSidebar: formValues.bookmarkSidebar,

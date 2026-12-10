@@ -218,7 +218,7 @@ const mergeKeys = (dataArray) => {
 // Scanning the full dataset is O(n * columns) and dominates render time on large tables.
 const MAX_FILTER_SAMPLE = 50
 
-export const utilColumnsFromAPI = (dataArray, tenantNames = null) => {
+export const utilColumnsFromAPI = (dataArray, tenantNames = null, absoluteDates = false) => {
   // Add safety check for dataArray
   if (!dataArray || !Array.isArray(dataArray) || dataArray.length === 0) {
     return []
@@ -301,6 +301,11 @@ export const utilColumnsFromAPI = (dataArray, tenantNames = null) => {
           }),
           Cell: ({ row }) => {
             const value = resolveValue(row.original)
+            if (absoluteDates && isCippDateColumn(accessorKey)) {
+              // Text mode hands back the parsed Date; unset and unparseable values keep their labels
+              const date = getCippFormatting(value, accessorKey, 'text')
+              if (date instanceof Date && date.getTime() > 0) return date.toLocaleString()
+            }
             const rendered = getCippFormatting(value, accessorKey)
             return formatCellText(rendered, false)
           },

@@ -1,5 +1,5 @@
 import React from 'react'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { renderWithProviders } from '../../test-utils'
@@ -325,6 +325,41 @@ describe('CippDataTable', () => {
 
 // A card shows a title, subtitle and a few chips/details — on pages that never configured
 // an offCanvas the rest of the row used to be unreachable in card view.
+describe('CippDataTable display toggles', () => {
+  it('keeps a column the user hid when the exact dates preference flips', async () => {
+    const { SettingsContext } = await import('../../../src/contexts/settings-context')
+    const { settingsWith } = await import('../../test-utils')
+    const user = userEvent.setup()
+    const datedData = basicData.map((row) => ({ ...row, createdDateTime: '2026-10-08T01:02:03Z' }))
+    const Harness = () => {
+      const [absoluteDates, setAbsoluteDates] = React.useState(false)
+      return (
+        <SettingsContext.Provider value={settingsWith({ absoluteDates })}>
+          <button onClick={() => setAbsoluteDates(true)}>flip dates</button>
+          <CippDataTable
+            data={datedData}
+            simpleColumns={['displayName', 'department', 'createdDateTime']}
+            maxHeightOffset="100px"
+          />
+        </SettingsContext.Provider>
+      )
+    }
+    renderWithProviders(<Harness />)
+    await screen.findByText('1-3 of 3')
+    // jsdom renders no virtualised cells, so the Columns menu checkbox stands in for the column
+    const department = () =>
+      within(screen.getByRole('menuitem', { name: 'Department' })).getByRole('checkbox')
+
+    await user.click(screen.getByRole('button', { name: 'Columns' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Department' }))
+    await waitFor(() => expect(department()).not.toBeChecked())
+
+    fireEvent.click(screen.getByRole('button', { name: 'flip dates', hidden: true }))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(department()).not.toBeChecked()
+  }, 20000)
+})
+
 describe('CippDataTable card view without an offCanvas', () => {
   const wideData = [
     {
