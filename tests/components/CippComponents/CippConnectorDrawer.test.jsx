@@ -1,7 +1,7 @@
 import React from 'react'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { renderWithProviders } from '../../test-utils'
+import { renderWithProviders, settingsWith } from '../../test-utils'
 import {
   api,
   apiCallMock,
@@ -265,6 +265,29 @@ describe('CippConnectorDrawer', () => {
       SenderDomains: ['*'],
       EFSkipIPs: [],
     })
+  })
+
+  it('edits a connector opened from the All Tenants view in the tenant of its row', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(
+      <CippConnectorDrawer
+        rowAction
+        connector={{
+          Guid: 'c1',
+          Name: 'Gateway',
+          cippconnectortype: 'Inbound',
+          Tenant: 'contoso.com',
+        }}
+        drawerVisible
+        setDrawerVisible={() => {}}
+      />,
+      { settings: settingsWith({ currentTenant: 'AllTenants' }) }
+    )
+    await user.click(screen.getByRole('button', { name: 'Update Connector' }))
+    await waitFor(() => expect(api.post.mutate).toHaveBeenCalledTimes(1))
+    expect(api.post.mutate.mock.calls[0][0].data.tenantFilter).toBe(
+      'contoso.com'
+    )
   })
 
   it('updates a template by GUID', async () => {

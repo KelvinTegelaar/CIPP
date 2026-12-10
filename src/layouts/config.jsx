@@ -1003,21 +1003,9 @@ export const nativeMenuItems = [
             permissions: ['Exchange.TransportRule.*'],
           },
           {
-            title: 'Transport Templates',
-            path: '/email/transport/list-templates',
-            permissions: ['Exchange.TransportRule.*'],
-            scope: 'global',
-          },
-          {
             title: 'Connectors',
             path: '/email/transport/list-connectors',
             permissions: ['Exchange.Connector.*'],
-          },
-          {
-            title: 'Connector Templates',
-            path: '/email/transport/list-connector-templates',
-            permissions: ['Exchange.Connector.*'],
-            scope: 'global',
           },
         ],
       },

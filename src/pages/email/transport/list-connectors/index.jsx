@@ -1,12 +1,27 @@
 import { Layout as DashboardLayout } from "../../../../layouts/index";
+import { TabbedLayout } from "../../../../layouts/TabbedLayout";
+import tabOptions from "./tabOptions.json";
 import { CippIcons } from "../../../../utils/icon-registry"
 import { CippTablePage } from "../../../../components/CippComponents/CippTablePage.jsx";
 import { CippAddConnectorDrawer } from "../../../../components/CippComponents/CippAddConnectorDrawer";
 import { CippConnectorDrawer } from "../../../../components/CippComponents/CippConnectorDrawer";
+import { useCippReportDB } from "../../../../components/CippComponents/CippReportDBControls";
 
 const Page = () => {
   const pageTitle = "Connector List";
   const cardButtonPermissions = ["Exchange.Connector.ReadWrite"];
+
+  const reportDB = useCippReportDB({
+    apiUrl: "/api/ListExchangeConnectors",
+    queryKey: "Connector List",
+    cacheName: ["ExoInboundConnector", "ExoOutboundConnector"],
+    syncTitle: "Sync Connectors",
+    allowToggle: true,
+    defaultCached: false,
+    allowAllTenantSync: true,
+    serverPagination: true,
+    cacheColumns: [],
+  });
 
   const actions = [
     {
@@ -87,6 +102,7 @@ const Page = () => {
     "SmartHosts",
     "TlsSettings",
     "TlsDomain",
+    ...reportDB.cacheColumns,
   ];
 
   const filters = [
@@ -108,25 +124,39 @@ const Page = () => {
   };
 
   return (
-    <CippTablePage
-      title={pageTitle}
-      apiUrl="/api/ListExchangeConnectors"
-      actions={actions}
-      offCanvas={offCanvas}
-      filters={filters}
-      simpleColumns={simpleColumns}
-      cardButton={
-        <>
-          <CippConnectorDrawer requiredPermissions={cardButtonPermissions} />
-          <CippAddConnectorDrawer
-            buttonText="Deploy Template"
-            requiredPermissions={cardButtonPermissions}
-          />
-        </>
-      }
-    />
+    <>
+      <CippTablePage
+        title={pageTitle}
+        apiUrl={reportDB.resolvedApiUrl}
+        apiData={reportDB.resolvedApiData}
+        apiDataKey={reportDB.apiDataKey}
+        queryKey={reportDB.resolvedQueryKey}
+        actions={actions}
+        offCanvas={offCanvas}
+        filters={filters}
+        simpleColumns={simpleColumns}
+        cardButton={
+          <>
+            <CippConnectorDrawer
+              requiredPermissions={cardButtonPermissions}
+              disabled={reportDB.isAllTenants}
+            />
+            <CippAddConnectorDrawer
+              buttonText="Deploy Template"
+              requiredPermissions={cardButtonPermissions}
+            />
+          </>
+        }
+        dataSourceControls={reportDB.controls}
+      />
+      {reportDB.syncDialog}
+    </>
   );
 };
 
-Page.getLayout = (page) => <DashboardLayout allTenantsSupport={false}>{page}</DashboardLayout>;
+Page.getLayout = (page) => (
+  <DashboardLayout tenantGroupSupport={true} allTenantsSupport={true}>
+    <TabbedLayout tabOptions={tabOptions}>{page}</TabbedLayout>
+  </DashboardLayout>
+);
 export default Page;

@@ -1,0 +1,12 @@
+[
+  {
+    "label": "Transport Rules",
+    "path": "/email/transport/list-rules",
+    "icon": "Rule"
+  },
+  {
+    "label": "Templates",
+    "path": "/email/transport/list-templates",
+    "icon": "Description"
+  }
+]

@@ -9,6 +9,7 @@ import { CippFormCondition } from './CippFormCondition'
 import { CippApiResults } from './CippApiResults'
 import { ApiPostCall } from '../../api/ApiCall'
 import { useSettings } from '../../hooks/use-settings'
+import { getRowTenant } from '../../utils/resolve-row-templates'
 
 const DIRECTIONS = [
   { value: 'Inbound', label: 'Inbound: mail coming into Microsoft 365' },
@@ -194,8 +195,10 @@ export const CippConnectorDrawer = ({
   drawerVisible: controlledDrawerVisible,
   setDrawerVisible: controlledSetDrawerVisible,
   rowAction = false,
+  disabled = false,
 }) => {
-  const currentTenant = useSettings().currentTenant
+  // In the All Tenants and tenant group views the row names the tenant it belongs to.
+  const currentTenant = getRowTenant(connector, useSettings().currentTenant)
   const row = templateMode ? template : connector
   const isEditMode = Boolean(templateMode ? template?.GUID : connector?.Guid)
   const [internalVisible, setInternalVisible] = useState(false)
@@ -220,7 +223,7 @@ export const CippConnectorDrawer = ({
   const submit = ApiPostCall({
     relatedQueryKeys: templateMode
       ? ['Exchange Connector Templates*', 'TemplateListConnectors']
-      : [`Connector List - ${currentTenant}`],
+      : ['Connector List*'],
   })
 
   useEffect(() => {
@@ -304,6 +307,7 @@ export const CippConnectorDrawer = ({
           {...(PermissionButton !== Button ? { requiredPermissions } : {})}
           onClick={() => setDrawerVisible(true)}
           startIcon={<CippIcons.Add />}
+          disabled={disabled}
         >
           {buttonText}
         </PermissionButton>
