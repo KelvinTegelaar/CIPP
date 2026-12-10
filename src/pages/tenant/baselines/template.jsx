@@ -37,7 +37,7 @@ import { CippApiDialog } from '../../../components/CippComponents/CippApiDialog'
 import { buildSyncedTemplateFields } from '../../../components/CippStandards/CippStandardsSideBar'
 import { useDialog } from '../../../hooks/use-dialog'
 import { CippFormTenantSelector } from '../../../components/CippComponents/CippFormTenantSelector'
-import CippBaselineStandardItem from '../../../components/CippBaselines/CippBaselineStandardItem'
+import CippBaselineStandardItem, { copyStandardToStage } from '../../../components/CippBaselines/CippBaselineStandardItem'
 import CippBaselineStandardDialog from '../../../components/CippBaselines/CippBaselineStandardDialog'
 import { variableBindingProblem } from '../../../components/CippBaselines/CippBaselineStandardSettings'
 import { useCustomVariableOptions } from '../../../hooks/use-custom-variables'
@@ -208,6 +208,7 @@ const StagePanel = ({
   onRemoveStandard,
   onAddStandardInstance,
   onMoveStandard,
+  onCopyStandard,
   moveTargets,
   otherBaseline,
   canRemoveStage,
@@ -308,6 +309,20 @@ const StagePanel = ({
     )
     formControl.unregister(instanceKey)
     onMoveStandard(stageIndex, targetIndex, instanceKey, config)
+  }
+
+  const handleCopyStandard = (instanceKey, targetIndex) => {
+    const config = toStandardConfig(
+      instanceKey,
+      formControl.getValues(instanceKey),
+      stage.standardConfigs
+    )
+    onCopyStandard(
+      targetIndex,
+      instanceKey,
+      config,
+      catalogByName[instanceKey.split('#')[0]]?.multiple === true
+    )
   }
 
   // Quick add for multi-instance standards: the new instance opens immediately so the
@@ -886,6 +901,7 @@ const StagePanel = ({
                 onAddInstance={handleAddStandardInstance}
                 moveTargets={moveTargets(instanceKey)}
                 onMove={handleMoveStandard}
+                onCopy={handleCopyStandard}
                 otherBaseline={
                   otherBaseline && {
                     blockedReason: otherBaseline.blockedReason,
@@ -1360,6 +1376,11 @@ const Page = () => {
         }
         return stage
       })
+    )
+
+  const handleCopyStandard = (targetIndex, instanceKey, config, multiple) =>
+    mutateStages((prev) =>
+      copyStandardToStage(prev, targetIndex, instanceKey, config, multiple)
     )
 
   // Other stages a standard can move to. A stage already holding the same single-instance
@@ -1894,6 +1915,7 @@ const Page = () => {
                     onRemoveStandard={handleRemoveStandard}
                     onAddStandardInstance={handleAddStandardInstance}
                     onMoveStandard={handleMoveStandard}
+                    onCopyStandard={handleCopyStandard}
                     moveTargets={moveTargetsFor(index)}
                     otherBaseline={otherBaseline}
                     canRemoveStage={index > 0}
