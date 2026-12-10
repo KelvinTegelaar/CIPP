@@ -85,6 +85,7 @@ const TABLE_LABELS = {
   "templates:IntuneTemplate": "Intune Templates",
   "templates:JITAdminTemplate": "JIT Admin Templates",
   "templates:ReportingTemplate": "Reporting Templates",
+  "templates:RemoteDomainTemplate": "Remote Domain Templates",
   "templates:RoleTemplate": "Role Templates",
   "templates:SafeLinksTemplate": "Safe Links Templates",
   "templates:SpamfilterTemplate": "Spam Filter Templates",

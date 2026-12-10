@@ -995,7 +995,11 @@ export const nativeMenuItems = [
       },
       {
         title: 'Transport',
-        permissions: ['Exchange.TransportRule.*', 'Exchange.Connector.*'],
+        permissions: [
+          'Exchange.TransportRule.*',
+          'Exchange.Connector.*',
+          'Exchange.RemoteDomain.*',
+        ],
         items: [
           {
             title: 'Transport Rules',
@@ -1006,6 +1010,11 @@ export const nativeMenuItems = [
             title: 'Connectors',
             path: '/email/transport/list-connectors',
             permissions: ['Exchange.Connector.*'],
+          },
+          {
+            title: 'Remote Domains',
+            path: '/email/transport/list-remote-domains',
+            permissions: ['Exchange.RemoteDomain.*'],
           },
         ],
       },
