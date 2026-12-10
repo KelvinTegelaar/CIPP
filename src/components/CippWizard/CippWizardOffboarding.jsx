@@ -42,7 +42,7 @@ export const CippWizardOffboarding = (props) => {
     (Array.isArray(oneDriveCopyTo) ? oneDriveCopyTo.length > 0 : !!oneDriveCopyTo) ||
     !!oneDriveCopyLibrary?.library?.value
 
-  // The HaloPSA ticket box is only meaningful when that integration is configured.
+  // The HaloPSA ticket box and the Sherweb decrease are only shown when those integrations are enabled.
   const integrationSettings = ApiGetCall({
     url: '/api/ListExtensionsConfig',
     queryKey: 'ListExtensionsConfig',
@@ -161,6 +161,7 @@ export const CippWizardOffboarding = (props) => {
       formControl.setValue('NewGroupOwner', null)
       formControl.setValue('RemoveRoles', false)
       formControl.setValue('RemoveLicenses', false)
+      formControl.setValue('SherwebDecrease', false)
       formControl.setValue('RevokeSessions', false)
       formControl.setValue('DisableSignIn', false)
       formControl.setValue('ClearImmutableId', false)
@@ -348,6 +349,35 @@ export const CippWizardOffboarding = (props) => {
                 formControl={formControl}
                 disabled={!!deleteUser}
               />
+              {integrationSettings?.data?.Sherweb?.Enabled === true && (
+                <CippFormCondition
+                  formControl={formControl}
+                  field="RemoveLicenses"
+                  compareType="is"
+                  compareValue={true}
+                >
+                  <CippFormComponent
+                    name="SherwebDecrease"
+                    label="Decrease the removed licences in Sherweb"
+                    type="switch"
+                    formControl={formControl}
+                    disabled={!!deleteUser}
+                  />
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: 'text.secondary',
+                      display: 'block',
+                      mx: 1,
+                      mb: 1,
+                    }}
+                  >
+                    Schedules a decrease of one licence in Sherweb for each licence removed, just
+                    after the subscription next renews. It only goes ahead if a licence is still
+                    unassigned then.
+                  </Typography>
+                </CippFormCondition>
+              )}
               <CippFormComponent
                 sx={{ m: 1 }}
                 name="AddLicenses"
