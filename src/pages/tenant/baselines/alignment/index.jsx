@@ -35,6 +35,7 @@ import {
 import { Grid } from '@mui/system'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useForm, useWatch } from 'react-hook-form'
 import { useRouter } from 'next/router'
 import NextLink from 'next/link'
 import { Layout as DashboardLayout } from '../../../../layouts/index'
@@ -1017,6 +1018,113 @@ const Page = () => {
     </Stack>
   )
 
+  // Shared by the Create Tenant Override row action and the Add Tenant Override dialog.
+  const overrideDefaults = (row) => {
+    const effectiveTier = (row?.inheritance ?? []).find((tier) => tier.effective)
+    return {
+      ...expiryDefaults(),
+      remediateEnabled: effectiveTier?.remediateEnabled === true,
+      alertEnabled: effectiveTier?.alertEnabled ?? true,
+    }
+  }
+  const overrideFormBody = ({ formHook, row, namePrefix = 'variables' }) => {
+    const standard = findDefinition(row.standardName)
+    if (!standard) return null
+    return (
+      <Stack spacing={2} sx={{ mt: 2 }}>
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
+          {row.uncovered
+            ? 'No baseline assigned to this tenant applies this standard yet. Saving creates a tenant-specific override that takes effect on the next run, even if the tenant is excluded from every baseline or has not reached the stage that applies it. Leave automatic fixing off to only report on the setting.'
+            : Object.keys(standard.variables ?? {}).length > 0
+            ? `The settings below are pre-filled with what ${row.sourceTemplate} currently applies to this tenant. Saving creates a tenant-specific override that replaces them.`
+            : `Saving creates a tenant-specific override that decides whether this standard is fixed automatically and alerted on for this tenant, whatever ${row.sourceTemplate} says.`}
+        </Typography>
+        <CippBaselineStandardSettings
+          standard={standard}
+          formControl={formHook}
+          namePrefix={namePrefix}
+          initialValues={variableValuesFromExpected(
+            standard,
+            row.expectedValue,
+            (row.inheritance ?? []).find((tier) => tier.effective)?.value
+          )}
+        />
+        <CippFormComponent
+          type="switch"
+          name="remediateEnabled"
+          label="Automatically fix this when the setting drifts"
+          formControl={formHook}
+        />
+        <CippFormComponent
+          type="switch"
+          name="alertEnabled"
+          label="Alert on new deviation"
+          formControl={formHook}
+        />
+        <CippFormComponent
+          type="textField"
+          name="reason"
+          label="Reason"
+          formControl={formHook}
+          validators={{ required: 'A reason is required' }}
+          required
+        />
+        {expiryField(formHook)}
+      </Stack>
+    );
+  }
+
+  // Add Tenant Override: the same dialog body, for any standard in the catalog. Standards an
+  // assigned baseline configures pre-fill from their row; the rest start blank with fixing off.
+  const addOverrideDialog = useDialog()
+  const addOverrideForm = useForm({ mode: 'onChange' })
+  const pickedStandard = useWatch({ control: addOverrideForm.control, name: 'standardPick' })?.value
+  const overrideCandidates = tenant.rows.filter(
+    (row) =>
+      findDefinition(row.standardName) &&
+      row.sourceTemplate !== 'Tenant Override' &&
+      !isManualTaskRow(row)
+  )
+  const coveredStandards = new Set(tenant.rows.map((row) => `${row.standardName}`.split('#')[0]))
+  // Multi-instance standards need an instance to target, so they are only offered from a row.
+  const uncoveredCandidates = (Array.isArray(catalog) ? catalog : []).filter(
+    (entry) => !entry.multiple && !entry.manual && !coveredStandards.has(entry.name)
+  )
+  const overrideOptions = [
+    ...overrideCandidates.map((row) => ({
+      label: row.standardLabel ?? row.standardName,
+      value: row.standardName,
+    })),
+    ...uncoveredCandidates.map((entry) => ({
+      label: `${entry.label ?? entry.name} (not in an assigned baseline)`,
+      value: entry.name,
+    })),
+  ]
+  const pickedOverrideRow =
+    tenant.rows.find((row) => row.standardName === pickedStandard) ??
+    (uncoveredCandidates.some((entry) => entry.name === pickedStandard)
+      ? {
+          standardName: pickedStandard,
+          standardLabel: findDefinition(pickedStandard)?.label ?? pickedStandard,
+          tenantFilter: currentTenant,
+          uncovered: true,
+        }
+      : undefined)
+  // Each standard keeps its own settings fields, so switching the pick never carries values over.
+  const pickedVariablesKey = (standardName) => `s_${String(standardName).replace(/\W/g, '_')}`
+  useEffect(() => {
+    if (!pickedOverrideRow) return
+    const { expires, ...defaults } = overrideDefaults(pickedOverrideRow)
+    const posture = pickedOverrideRow.uncovered
+      ? { remediateEnabled: false, alertEnabled: false }
+      : defaults
+    Object.entries(posture).forEach(([name, value]) => addOverrideForm.setValue(name, value))
+    if (expires && !addOverrideForm.getValues('expires')) addOverrideForm.setValue('expires', expires)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickedStandard])
+
   const tenantActions = [
     {
       label: 'Compare Now',
@@ -1175,65 +1283,13 @@ const Page = () => {
       color: 'info',
       // Overrides configure ONE tenant's settings in a dialog - meaningless as a bulk action.
       hideBulk: true,
-      defaultvalues: (row) => {
-        const effectiveTier = (row?.inheritance ?? []).find((tier) => tier.effective)
-        return {
-          ...expiryDefaults(),
-          remediateEnabled: effectiveTier?.remediateEnabled === true,
-          alertEnabled: effectiveTier?.alertEnabled ?? true,
-        }
-      },
+      defaultvalues: overrideDefaults,
       data: {
         action: '!createOverride',
         tenantFilter: 'tenantFilter',
         standard: 'standardName',
       },
-      children: ({ formHook, row }) => {
-        const standard = findDefinition(row.standardName)
-        if (!standard) return null
-        return (
-          <Stack spacing={2} sx={{ mt: 2 }}>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
-              {Object.keys(standard.variables ?? {}).length > 0
-                ? `The settings below are pre-filled with what ${row.sourceTemplate} currently applies to this tenant. Saving creates a tenant-specific override that replaces them.`
-                : `Saving creates a tenant-specific override that decides whether this standard is fixed automatically and alerted on for this tenant, whatever ${row.sourceTemplate} says.`}
-            </Typography>
-            <CippBaselineStandardSettings
-              standard={standard}
-              formControl={formHook}
-              namePrefix="variables"
-              initialValues={variableValuesFromExpected(
-                standard,
-                row.expectedValue,
-                (row.inheritance ?? []).find((tier) => tier.effective)?.value
-              )}
-            />
-            <CippFormComponent
-              type="switch"
-              name="remediateEnabled"
-              label="Automatically fix this when the setting drifts"
-              formControl={formHook}
-            />
-            <CippFormComponent
-              type="switch"
-              name="alertEnabled"
-              label="Alert on new deviation"
-              formControl={formHook}
-            />
-            <CippFormComponent
-              type="textField"
-              name="reason"
-              label="Reason"
-              formControl={formHook}
-              validators={{ required: 'A reason is required' }}
-              required
-            />
-            {expiryField(formHook)}
-          </Stack>
-        );
-      },
+      children: overrideFormBody,
       confirmText:
         'Create a tenant-specific override of [standardLabel] for [tenantFilter]? When it expires, the next baseline run removes it and the inherited configuration applies again.',
       multiPost: false,
@@ -3709,6 +3765,13 @@ const Page = () => {
                 >
                   Run All Assigned Baselines
                 </Button>
+                <Button
+                  variant="outlined"
+                  startIcon={<CippIcons.Tune />}
+                  onClick={addOverrideDialog.handleOpen}
+                >
+                  Add Tenant Override
+                </Button>
                 <CippBaselineWhatIfReport
                   tenant={tenant}
                   stageStates={stageStates}
@@ -3758,6 +3821,54 @@ const Page = () => {
               }}
               row={{ tenantFilter: currentTenant }}
             />
+            <CippApiDialog
+              createDialog={addOverrideDialog}
+              title="Add Tenant Override"
+              formHook={addOverrideForm}
+              api={{
+                url: '/api/ExecBaselineOverride',
+                type: 'POST',
+                confirmText:
+                  'Override a standard for [tenantFilter] only. The override replaces whatever the assigned baselines apply to that standard on this tenant, and is in effect from the next run.',
+                customDataformatter: (row, action, formData) => ({
+                  action: 'createOverride',
+                  tenantFilter: currentTenant,
+                  standard: row.standardName,
+                  variables: formData.pickedVariables?.[pickedVariablesKey(row.standardName)] ?? {},
+                  remediateEnabled: formData.remediateEnabled,
+                  alertEnabled: formData.alertEnabled,
+                  reason: formData.reason,
+                  expires: formData.expires,
+                }),
+                relatedQueryKeys,
+              }}
+              row={pickedOverrideRow ?? { tenantFilter: currentTenant }}
+            >
+              {({ formHook, row }) => (
+                <>
+                  <CippFormComponent
+                    type="autoComplete"
+                    name="standardPick"
+                    label="Standard"
+                    multiple={false}
+                    creatable={false}
+                    options={overrideOptions}
+                    formControl={formHook}
+                    validators={{ required: 'Pick a standard' }}
+                    required
+                  />
+                  {row.standardName && (
+                    <Box key={row.standardName}>
+                      {overrideFormBody({
+                        formHook,
+                        row,
+                        namePrefix: `pickedVariables.${pickedVariablesKey(row.standardName)}`,
+                      })}
+                    </Box>
+                  )}
+                </>
+              )}
+            </CippApiDialog>
           </Stack>
         </Container>
       </>
