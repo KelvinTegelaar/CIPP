@@ -634,6 +634,33 @@ const Page = () => {
     label,
     value,
   }))
+  const regional = data?.RegionalConfiguration
+  const capitalise = (day) => day.charAt(0).toUpperCase() + day.slice(1)
+  const regionalItems = [
+    { label: 'Language', value: regional?.Language || regional?.Locale || 'Unknown' },
+    { label: 'Time zone', value: regional?.TimeZone || 'Unknown' },
+    {
+      label: 'Working days',
+      value: regional?.WorkDays?.length ? regional.WorkDays.map(capitalise).join(', ') : 'Unknown',
+    },
+    {
+      label: 'Working hours',
+      value:
+        regional?.WorkingHoursStart && regional?.WorkingHoursEnd
+          ? `${regional.WorkingHoursStart} to ${regional.WorkingHoursEnd}`
+          : 'Unknown',
+    },
+    // Only worth a row when Outlook has it out of step with the mailbox time zone
+    ...(regional?.WorkingHoursTimeZone && regional.WorkingHoursTimeZone !== regional.TimeZone
+      ? [{ label: 'Working hours time zone', value: regional.WorkingHoursTimeZone }]
+      : []),
+  ]
+  const exchangeActions = CippExchangeActions()
+  const regionalActions = exchangeActions
+    .filter((action) =>
+      ['Set Mailbox Locale', 'Set Mailbox Time Zone', 'Set Working Hours'].includes(action.label)
+    )
+    .map((action) => ({ ...action, relatedQueryKeys: [`Mailbox-${userId}`] }))
   const composeSettingsActions = [
     {
       label: 'Edit compose settings',
@@ -1735,7 +1762,7 @@ const Page = () => {
         />
       }
       subtitle={subtitle}
-      actions={CippExchangeActions()}
+      actions={exchangeActions}
       actionsData={userRequest.data?.[0]?.MailboxActionsData}
       queryKeys={[`Mailbox-${userId}`]}
       isFetching={graphUserRequest.isLoading}
@@ -1808,6 +1835,14 @@ const Page = () => {
                       showDivider={false}
                       propertyItems={composeSettingsItems}
                       actionItems={composeSettingsActions}
+                      data={data?.MailboxActionsData}
+                    />
+                    <CippPropertyListCard
+                      title="Regional settings"
+                      isFetching={userRequest.isLoading}
+                      showDivider={false}
+                      propertyItems={regionalItems}
+                      actionItems={regionalActions}
                       data={data?.MailboxActionsData}
                     />
                   </Stack>

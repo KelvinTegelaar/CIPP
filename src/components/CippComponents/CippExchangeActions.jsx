@@ -7,6 +7,7 @@ import CippMailboxCustomAttributeRows, {
   canEditMailboxCustomAttributes,
 } from "./CippMailboxCustomAttributeRows";
 import timezoneList from "../../data/timezoneList.json";
+import { workDayOptions, workTimeOptions } from "../../utils/get-onboarding-fixes";
 import { tenantScope } from "../../utils/tenant-selection";
 
 const timezoneOptions = timezoneList.map((tz) => ({
@@ -486,6 +487,44 @@ export const CippExchangeActions = () => {
           creatable: false,
           options: timezoneOptions,
           validators: { required: "Please select a time zone" },
+        },
+      ],
+    },
+    {
+      label: "Set Working Hours",
+      type: "POST",
+      url: "/api/ExecSetMailboxWorkingHours",
+      data: { user: "UPN" },
+      confirmText:
+        "Set the working hours for [UPN]? They use the time zone of the mailbox.",
+      icon: <CippIcons.Schedule />,
+      fields: [
+        {
+          type: "autoComplete",
+          name: "Days",
+          label: "Working days",
+          multiple: true,
+          creatable: false,
+          options: workDayOptions,
+          validators: { required: "Please select the working days" },
+        },
+        {
+          type: "autoComplete",
+          name: "StartTime",
+          label: "Working hours start",
+          multiple: false,
+          creatable: false,
+          options: workTimeOptions,
+          validators: { required: "Please select a start time" },
+        },
+        {
+          type: "autoComplete",
+          name: "EndTime",
+          label: "Working hours end",
+          multiple: false,
+          creatable: false,
+          options: workTimeOptions,
+          validators: { required: "Please select an end time" },
         },
       ],
     },
