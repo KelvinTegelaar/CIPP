@@ -1,4 +1,30 @@
 // Maps the onboarding wizard's selections to the Fixes array /api/ExecOnboardUser expects.
+import languageList from '../data/languageList.json'
+import timezoneList from '../data/timezoneList.json'
+
+export const languageOptions = languageList.map((entry) => ({
+  label: `${entry.language} (${entry['Geographic area']}) - ${entry.tag}`,
+  value: entry.tag,
+}))
+export const timezoneOptions = timezoneList.map((tz) => ({
+  label: `${tz.standardTime} - ${tz.timezone}`,
+  value: tz.standardTime,
+}))
+
+export const workDayOptions = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+].map((day) => ({ label: day, value: day }))
+// Every half hour, 00:00 to 23:30.
+export const workTimeOptions = Array.from({ length: 48 }, (_, slot) => {
+  const time = `${String(Math.floor(slot / 2)).padStart(2, '0')}:${slot % 2 ? '30' : '00'}`
+  return { label: time, value: time }
+})
 
 // Tick state for the scan findings: keeps what the technician already chose and falls back to
 // each fix's default. RestoreUser is never a job step, the wizard restores before the job runs.
@@ -46,11 +72,49 @@ export const templateGroupsToOptions = (template) =>
       }
     })
 
+// Setup values a user template pre-fills. A switch that is off or an empty picker counts as unset.
+export const getTemplateSetupDefaults = (template, setup) => {
+  const option = (options, value) =>
+    value
+      ? (options.find((o) => o.value === value) ?? { label: value, value })
+      : undefined
+  const defaults = {
+    provisionOneDrive: template?.provisionOneDrive === true || undefined,
+    enableArchive: template?.enableArchive === true || undefined,
+    locale: option(languageOptions, template?.mailboxLocale),
+    timeZone: option(timezoneOptions, template?.mailboxTimeZone),
+    workDays: [template?.workDays ?? []]
+      .flat()
+      .map((day) => option(workDayOptions, day?.value ?? day))
+      .filter(Boolean),
+    workStart: option(workTimeOptions, template?.workHoursStart),
+    workEnd: option(workTimeOptions, template?.workHoursEnd),
+  }
+  return Object.fromEntries(
+    Object.entries(defaults).filter(
+      ([field, value]) =>
+        value !== undefined &&
+        [value].flat().length > 0 &&
+        (!setup?.[field] || [setup[field]].flat().length === 0)
+    )
+  )
+}
+
 const pickValues = (list) =>
   [list ?? []]
     .flat()
     .map((option) => option?.value ?? option)
     .filter(Boolean)
+
+// Working hours are only set with days, a start and an end.
+export const isWorkingHoursIncomplete = (setup) => {
+  const parts = [
+    pickValues(setup?.workDays).length > 0,
+    pickValues(setup?.workStart).length > 0,
+    pickValues(setup?.workEnd).length > 0,
+  ]
+  return parts.includes(true) && parts.includes(false)
+}
 
 // getSetupFixes only grants calendar access with a level, so people picked without one would be dropped.
 export const isCalendarLevelMissing = (setup) =>
@@ -72,6 +136,16 @@ export const getSetupFixes = (setup) => {
     fixes.push({
       Key: 'SetMailboxLocale',
       Params: TimeZone ? { Locale, TimeZone } : { Locale },
+    })
+  const Days = pickValues(setup?.workDays)
+  const [StartTime] = pickValues(setup?.workStart)
+  const [EndTime] = pickValues(setup?.workEnd)
+  if (Days.length > 0 && StartTime && EndTime)
+    fixes.push({
+      Key: 'SetWorkingHours',
+      Params: TimeZone
+        ? { Days, StartTime, EndTime, TimeZone }
+        : { Days, StartTime, EndTime },
     })
   if (setup?.enableArchive) fixes.push({ Key: 'EnableArchive', Params: {} })
 
@@ -113,6 +187,24 @@ export const getSetupFixes = (setup) => {
       },
     })
   return fixes
+}
+
+// The request that creates a new user as an onboarding job: the Add User form's values travel in a
+// CreateUser fix, followed by the setup fixes. Empty fields are left out, as the Add User drawer does.
+// The job is stored, so the pickers' lookup data and the form-only selections stay behind.
+export const getNewUserRequest = (tenant, values, setup) => {
+  const { Scheduled, userTemplate, userProperties, ...User } = JSON.parse(
+    JSON.stringify(values ?? {}, (key, value) =>
+      key === 'rawData' || value === '' || value === null ? undefined : value
+    )
+  )
+  const domain = User.Domain ?? User.primDomain?.value
+  return {
+    tenantFilter: tenant,
+    user: `${User.username}@${domain}`,
+    Fixes: [{ Key: 'CreateUser', Params: { User } }, ...getSetupFixes(setup)],
+    ...(Scheduled?.enabled ? { Scheduled } : {}),
+  }
 }
 
 export const getOnboardingFixes = ({
@@ -169,6 +261,8 @@ export const getOnboardingFixes = ({
       })
     }
   }
+  if (reentitle.perUserMfa)
+    fixes.push({ Key: 'EnforcePerUserMfa', Params: {} })
   if (licences.length > 0)
     fixes.push({ Key: 'AssignLicenses', Params: { Licenses: licences } })
   if (groups.length > 0)

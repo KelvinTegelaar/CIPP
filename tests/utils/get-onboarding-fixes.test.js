@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  getNewUserRequest,
   getOnboardingFixes,
   getScanSelection,
   getSetupFixes,
   getSnapshotDefaults,
+  getTemplateSetupDefaults,
   isCalendarLevelMissing,
+  isWorkingHoursIncomplete,
 } from '../../src/utils/get-onboarding-fixes'
 
 const delegate = {
@@ -71,6 +74,13 @@ describe('getOnboardingFixes', () => {
     expect(getOnboardingFixes({ findings, ticked })).toEqual([
       { Key: 'RemoveMailboxPermissions', Params: delegate },
     ])
+  })
+
+  it('enforces per-user MFA when asked, whichever way the user is re-entitled', () => {
+    expect(
+      getOnboardingFixes({ reentitle: { mode: 'template', perUserMfa: true } })
+    ).toEqual([{ Key: 'EnforcePerUserMfa', Params: {} }])
+    expect(getOnboardingFixes({ reentitle: { mode: 'template' } })).toEqual([])
   })
 
   it('maps the snapshot option to SetManager, AssignLicenses and AddGroups', () => {
@@ -241,5 +251,141 @@ describe('isCalendarLevelMissing', () => {
     ).toBe(false)
     expect(isCalendarLevelMissing({ calendarUsers: [] })).toBe(false)
     expect(isCalendarLevelMissing(undefined)).toBe(false)
+  })
+})
+
+describe('getNewUserRequest', () => {
+  it('sends the new user as the first fix, followed by the setup', () => {
+    expect(
+      getNewUserRequest(
+        'contoso.com',
+        {
+          username: 'maria',
+          primDomain: { value: 'contoso.com', rawData: { id: 'contoso.com' } },
+          userTemplate: { value: 'template-1' },
+          jobTitle: '',
+          mobilePhone: null,
+          Scheduled: { enabled: false },
+        },
+        { enableArchive: true }
+      )
+    ).toEqual({
+      tenantFilter: 'contoso.com',
+      user: 'maria@contoso.com',
+      Fixes: [
+        {
+          Key: 'CreateUser',
+          Params: {
+            User: { username: 'maria', primDomain: { value: 'contoso.com' } },
+          },
+        },
+        { Key: 'EnableArchive', Params: {} },
+      ],
+    })
+  })
+
+  it('schedules the whole job when the creation is scheduled', () => {
+    const Scheduled = { enabled: true, date: 1800000000 }
+    const request = getNewUserRequest(
+      'contoso.com',
+      { username: 'maria', Domain: 'contoso.com', Scheduled },
+      {}
+    )
+    expect(request.Scheduled).toEqual(Scheduled)
+    expect(request.Fixes[0].Params.User.Scheduled).toBeUndefined()
+  })
+})
+
+describe('getTemplateSetupDefaults', () => {
+  const template = {
+    provisionOneDrive: true,
+    enableArchive: true,
+    mailboxLocale: 'da-DK',
+    mailboxTimeZone: 'Romance Standard Time',
+  }
+
+  it('pre-fills the setup from a template with defaults', () => {
+    const defaults = getTemplateSetupDefaults(template, undefined)
+    expect(defaults).toMatchObject({
+      provisionOneDrive: true,
+      enableArchive: true,
+      locale: { value: 'da-DK' },
+      timeZone: { value: 'Romance Standard Time' },
+    })
+    expect(defaults.locale.label).toContain('Danish')
+    expect(getSetupFixes(defaults)).toEqual([
+      { Key: 'ProvisionOneDrive', Params: {} },
+      {
+        Key: 'SetMailboxLocale',
+        Params: { Locale: 'da-DK', TimeZone: 'Romance Standard Time' },
+      },
+      { Key: 'EnableArchive', Params: {} },
+    ])
+  })
+
+  it('pre-fills working hours and sends them with the time zone', () => {
+    const defaults = getTemplateSetupDefaults(
+      {
+        ...template,
+        workDays: ['Monday', 'Friday'],
+        workHoursStart: '08:30',
+        workHoursEnd: '17:00',
+      },
+      { workDays: [] }
+    )
+    expect(defaults.workDays.map((day) => day.label)).toEqual([
+      'Monday',
+      'Friday',
+    ])
+    expect(getSetupFixes(defaults)).toContainEqual({
+      Key: 'SetWorkingHours',
+      Params: {
+        Days: ['Monday', 'Friday'],
+        StartTime: '08:30',
+        EndTime: '17:00',
+        TimeZone: 'Romance Standard Time',
+      },
+    })
+    // Days without hours set nothing, and the wizard says so.
+    const partial = { workDays: defaults.workDays }
+    expect(getSetupFixes(partial)).toEqual([])
+    expect(isWorkingHoursIncomplete(partial)).toBe(true)
+    expect(isWorkingHoursIncomplete(defaults)).toBe(false)
+    expect(isWorkingHoursIncomplete({})).toBe(false)
+  })
+
+  it('leaves the setup unchanged for a template without defaults', () => {
+    expect(getTemplateSetupDefaults({ templateName: 'Old' }, {})).toEqual({})
+    expect(
+      getTemplateSetupDefaults(
+        { provisionOneDrive: false, enableArchive: false, mailboxLocale: null },
+        {}
+      )
+    ).toEqual({})
+  })
+
+  it('turns on switches the form registered as off', () => {
+    expect(
+      getTemplateSetupDefaults(template, {
+        provisionOneDrive: false,
+        enableArchive: false,
+      })
+    ).toMatchObject({ provisionOneDrive: true, enableArchive: true })
+  })
+
+  it('fills empty pickers but keeps a language or time zone already chosen', () => {
+    expect(
+      getTemplateSetupDefaults(template, { locale: null, timeZone: '' })
+    ).toMatchObject({
+      locale: { value: 'da-DK' },
+      timeZone: { value: 'Romance Standard Time' },
+    })
+    const setup = {
+      provisionOneDrive: true,
+      enableArchive: true,
+      locale: { label: 'en-GB', value: 'en-GB' },
+      timeZone: { label: 'UTC', value: 'UTC' },
+    }
+    expect(getTemplateSetupDefaults(template, setup)).toEqual({})
   })
 })

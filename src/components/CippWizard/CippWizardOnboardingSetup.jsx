@@ -9,22 +9,19 @@ import {
 } from '@mui/material'
 import { Grid } from '@mui/system'
 import { useWatch } from 'react-hook-form'
-import languageList from '../../data/languageList.json'
-import timezoneList from '../../data/timezoneList.json'
-import { isCalendarLevelMissing } from '../../utils/get-onboarding-fixes'
+import {
+  isCalendarLevelMissing,
+  isWorkingHoursIncomplete,
+  languageOptions,
+  timezoneOptions,
+  workDayOptions,
+  workTimeOptions,
+} from '../../utils/get-onboarding-fixes'
 import CippFormComponent from '../CippComponents/CippFormComponent'
 import { CippFormUserSelector } from '../CippComponents/CippFormUserSelector'
 
 export const SETUP_FIELD = 'HIDDEN_setup'
 
-const languageOptions = languageList.map((entry) => ({
-  label: `${entry.language} (${entry['Geographic area']}) - ${entry.tag}`,
-  value: entry.tag,
-}))
-const timezoneOptions = timezoneList.map((tz) => ({
-  label: `${tz.standardTime} - ${tz.timezone}`,
-  value: tz.standardTime,
-}))
 // Same levels as the calendar permissions dialog.
 const calendarLevels = [
   { value: 'Author', label: 'Author' },
@@ -134,6 +131,44 @@ export const CippWizardOnboardingSetup = ({ formControl, tenant, note }) => {
               multiple={false}
               creatable={false}
               options={timezoneOptions}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <CippFormComponent
+              type="autoComplete"
+              name={`${SETUP_FIELD}.workDays`}
+              label="Working days"
+              helperText={
+                isWorkingHoursIncomplete(setup)
+                  ? 'Choose working days, a start and an end to set working hours.'
+                  : 'Uses the time zone above, or the mailbox time zone when none is chosen.'
+              }
+              formControl={formControl}
+              multiple={true}
+              creatable={false}
+              options={workDayOptions}
+            />
+          </Grid>
+          <Grid size={{ xs: 6, md: 3 }}>
+            <CippFormComponent
+              type="autoComplete"
+              name={`${SETUP_FIELD}.workStart`}
+              label="Working hours start"
+              formControl={formControl}
+              multiple={false}
+              creatable={false}
+              options={workTimeOptions}
+            />
+          </Grid>
+          <Grid size={{ xs: 6, md: 3 }}>
+            <CippFormComponent
+              type="autoComplete"
+              name={`${SETUP_FIELD}.workEnd`}
+              label="Working hours end"
+              formControl={formControl}
+              multiple={false}
+              creatable={false}
+              options={workTimeOptions}
             />
           </Grid>
           {mailboxAccess.map(([field, label]) => (
