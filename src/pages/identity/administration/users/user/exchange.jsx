@@ -34,6 +34,7 @@ const permissionOptionGroupOrder = {
   'System Users': 0,
   Users: 1,
   'Mail-enabled Security Groups': 2,
+  'Guests (external sharing)': 3,
 }
 
 const sortPermissionOptions = (options) =>
@@ -462,14 +463,15 @@ const Page = () => {
       group: 'System Users',
     })
 
-    // Add users
+    // Add users; guests are how a calendar is shared with someone outside the tenant
     if (usersList?.data?.Results) {
       usersList.data.Results.forEach((user) => {
+        const isGuest = user.userPrincipalName?.includes('#EXT#')
         options.push({
           value: user.userPrincipalName,
-          label: `${user.displayName} (${user.userPrincipalName})`,
+          label: `${user.displayName} (${(isGuest && user.mail) || user.userPrincipalName})`,
           type: 'user',
-          group: 'Users',
+          group: isGuest ? 'Guests (external sharing)' : 'Users',
         })
       })
     }
