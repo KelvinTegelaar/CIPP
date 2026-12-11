@@ -105,6 +105,7 @@ const Page = () => {
         'Conditions',
         'RepeatsEvery',
         'Actions',
+        'Severity',
         'AlertComment',
         'excludedTenants',
       ]}
