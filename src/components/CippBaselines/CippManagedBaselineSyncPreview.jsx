@@ -152,6 +152,13 @@ export const CippManagedBaselineSyncPreview = ({ formHook, row, action }) => {
               This baseline already matches CyberDrain&apos;s version.
             </Alert>
           )}
+          {action === 'Merge' && overwritten.length + templates.length > 0 && (
+            <Alert severity="warning">
+              Your automatic remediation and alert switches stay as they are.
+              Where automatic remediation is on, CyberDrain&apos;s new settings
+              and templates are applied to the assigned tenants on the next run.
+            </Alert>
+          )}
           <StandardList
             title="Overwritten with CyberDrain's settings"
             items={overwritten}
