@@ -116,7 +116,7 @@ export const CippBulkContactDrawer = ({
       invalidRowMessage="missing a display name or a valid email address"
       toPayload={toPayload}
       url="/api/AddContact"
-      relatedQueryKeys={[`Contacts - ${tenantDomain}`]}
+      relatedQueryKeys={["Contacts*"]}
     />
   );
 };

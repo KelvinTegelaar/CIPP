@@ -136,7 +136,7 @@ const EditContact = () => {
   return (
     <CippFormPage
       formControl={formControl}
-      queryKey={`ListContacts-${id}`}
+      queryKey={[`ListContacts-${id}`, "Contacts*"]}
       title={contact?.displayName ? `Contact: ${contact.displayName}` : "Contact"}
       backButtonTitle="Contacts Overview"
       formPageType="Edit"

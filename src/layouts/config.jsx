@@ -955,12 +955,6 @@ export const nativeMenuItems = [
             permissions: ['Exchange.Contact.*'],
           },
           {
-            title: 'Contact Templates',
-            path: '/email/administration/contacts-template',
-            permissions: ['Exchange.Contact.*'],
-            scope: 'global',
-          },
-          {
             title: 'Quarantine',
             path: '/email/administration/quarantine',
             permissions: ['Exchange.SpamFilter.*'],

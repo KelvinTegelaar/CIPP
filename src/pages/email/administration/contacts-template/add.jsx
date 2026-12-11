@@ -30,7 +30,7 @@ const AddContactTemplates = () => {
   return (
     <CippFormPage
       formControl={formControl}
-      queryKey="AddContactTemplates"
+      queryKey="Contact Templates"
       title="Contact Template"
       backButtonTitle="Contact Templates"
       postUrl="/api/AddContactTemplates"
