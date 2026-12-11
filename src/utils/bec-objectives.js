@@ -549,9 +549,7 @@ export const BEC_GROUPS = [
           arr(b.UserGrants).map((g) => ({
             ...g,
             HighRiskScopes: joinList(g.HighRiskScopes),
-            CatalogMatch: g.CatalogMatch?.Name
-              ? `${g.CatalogMatch.Name} (${g.CatalogMatch.Source})`
-              : '',
+            CatalogMatch: g.CatalogMatch?.Name || '',
           })),
       },
       {
@@ -570,13 +568,11 @@ export const BEC_GROUPS = [
       {
         key: 'AddedApps',
         title: 'New applications',
-        // Catalog matches first - a match is the point of this check, whatever the app's age. The
-        // catalog is CIPP's own MaliciousApps.json merged with the Huntress rogue-apps feed; Source says which.
+        // Catalog matches first - a match is the point of this check, whatever the app's age.
         columns: [
           'displayName',
           'appId',
           'CatalogName',
-          'Source',
           'Categories',
           'Description',
           'accountEnabled',
@@ -600,7 +596,6 @@ export const BEC_GROUPS = [
                 appId: a.appId,
                 createdDateTime: a.createdDateTime,
                 MaliciousMatch: a.MaliciousMatch?.Name || '',
-                Source: a.MaliciousMatch?.Source || '',
                 Categories: joinList(a.MaliciousMatch?.Categories),
                 Description: a.MaliciousMatch?.Description || '',
               })),
@@ -609,7 +604,6 @@ export const BEC_GROUPS = [
               'appId',
               'createdDateTime',
               'MaliciousMatch',
-              'Source',
               'Categories',
             ],
           },
