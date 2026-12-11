@@ -28,9 +28,13 @@ vi.mock('../../../src/components/CippComponents/CippOffCanvas', () => ({
 // field that just prints its form value lets the assertions read exactly what the copy seeded.
 vi.mock('../../../src/components/CippComponents/CippFormComponent', async () => {
   const { useWatch } = await import('react-hook-form')
-  const Field = ({ name, formControl }) => {
+  const Field = ({ name, formControl, api }) => {
     const value = useWatch({ control: formControl.control, name })
-    return <div data-testid={'field-' + name}>{JSON.stringify(value ?? null)}</div>
+    return (
+      <div data-testid={'field-' + name} data-api-tenant={api?.tenantFilter} data-has-api={String(!!api)}>
+        {JSON.stringify(value ?? null)}
+      </div>
+    )
   }
   return { default: Field, CippFormComponent: Field }
 })
@@ -86,6 +90,24 @@ describe('CippAuditLogSearchDrawer', () => {
     expect(field('DisplayName')).toBeNull()
     expect(field('RecordTypeFilters')).toEqual([])
     expect(field('TenantFilter')).toEqual(currentTenantOption)
+    // the user picker loads its options from the tenant selected in the form
+    expect(screen.getByTestId('field-UserPrincipalNameFilters')).toHaveAttribute(
+      'data-api-tenant',
+      'testdomain.com'
+    )
+  })
+
+  it('gives the user picker no user list while the form has no tenant', async () => {
+    const user = userEvent.setup()
+    ApiGetCall.mockImplementation(() => idleGet)
+    renderWithProviders(<CippAuditLogSearchDrawer />)
+
+    await user.click(screen.getByRole('button', { name: 'New Search' }))
+    expect(field('TenantFilter')).toBeNull()
+    expect(screen.getByTestId('field-UserPrincipalNameFilters')).toHaveAttribute(
+      'data-has-api',
+      'false'
+    )
   })
 
   it('opens prefilled with every filter of the search being copied', async () => {
