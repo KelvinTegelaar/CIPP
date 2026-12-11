@@ -3,9 +3,8 @@ import { Button, Tooltip } from '@mui/material'
 import { CippTablePage } from '../../../../components/CippComponents/CippTablePage.jsx'
 import { Layout as DashboardLayout } from '../../../../layouts/index' // had to add an extra path here because I added an extra folder structure. We should switch to absolute pathing so we dont have to deal with relative.
 import Link from 'next/link'
-import { ApiGetCall } from '../../../../api/ApiCall'
 import { useSettings } from '../../../../hooks/use-settings'
-import { CippApiResults } from '../../../../components/CippComponents/CippApiResults'
+import { CippQueueTracker } from '../../../../components/CippTable/CippQueueTracker'
 import { CippDomainCards } from '../../../../components/CippCards/CippDomainCards'
 import { CippIcons } from '../../../../utils/icon-registry'
 import { DomainAnalyserDialog } from '../../../../components/CippComponents/DomainAnalyserDialog'
@@ -17,11 +16,13 @@ const Page = () => {
   const currentTenant = useSettings().currentTenant
   const pageTitle = 'Domains Analyser'
   const analyserDialog = useDialog()
-  const apiGetCall = ApiGetCall({
-    url: '/api/ExecDomainAnalyser',
-    waiting: false,
-  })
   const [reportOpen, setReportOpen] = useState(false)
+  // Both belong to the tenant view that started the run: another tenant's table must not follow it
+  const [run, setRun] = useState(null)
+  const [finished, setFinished] = useState(null)
+  const queueId = run?.tenant === currentTenant ? run.queueId : null
+  // Set when a run finishes, so the table reloads with the new results instead of cached ones
+  const finishedQueueId = finished?.tenant === currentTenant ? finished.queueId : null
   const actions = [
     {
       label: 'Add/Modify DKIM Selectors',
@@ -91,6 +92,12 @@ const Page = () => {
             <Button onClick={analyserDialog.handleOpen} startIcon={<CippIcons.Refresh />}>
               Run Analysis Now
             </Button>
+            <CippQueueTracker
+              queueId={queueId}
+              queryKey={`DomainAnalyserQueue-${currentTenant}`}
+              title="Domain Analyser"
+              onQueueComplete={() => setFinished(run)}
+            />
             <Tooltip
               title={
                 isMultiTenant(currentTenant)
@@ -110,8 +117,8 @@ const Page = () => {
             </Tooltip>
           </>
         }
-        prependComponents={<CippApiResults apiObject={apiGetCall} />}
-        queryKey={`ListDomains-${currentTenant}`}
+        apiData={finishedQueueId ? { InvalidateCIPPCache: true } : undefined}
+        queryKey={`ListDomains-${currentTenant}${finishedQueueId ? `-${finishedQueueId}` : ''}`}
         filters={filters}
         simpleColumns={[
           'Domain',
@@ -133,7 +140,10 @@ const Page = () => {
         offCanvas={offCanvas}
         actions={actions}
       />
-      <DomainAnalyserDialog createDialog={analyserDialog} />
+      <DomainAnalyserDialog
+        createDialog={analyserDialog}
+        onQueued={(id) => setRun({ tenant: currentTenant, queueId: id })}
+      />
       <DomainReportDialog
         tenantFilter={currentTenant}
         open={reportOpen}

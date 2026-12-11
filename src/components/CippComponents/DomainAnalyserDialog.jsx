@@ -5,7 +5,7 @@ import { CippFormTenantSelector } from "./CippFormTenantSelector";
 import { ApiPostCall } from "../../api/ApiCall";
 import { CippApiResults } from "./CippApiResults";
 
-export const DomainAnalyserDialog = ({ createDialog }) => {
+export const DomainAnalyserDialog = ({ createDialog, onQueued }) => {
   const methods = useForm({
     defaultValues: {
       tenantFilter: {
@@ -20,6 +20,13 @@ export const DomainAnalyserDialog = ({ createDialog }) => {
 
   const domainAnalyserResults = ApiPostCall({
     urlFromData: true,
+    // A queue id means the run can be followed on the page, so the dialog gets out of the way
+    onResult: (result) => {
+      if (result?.QueueId) {
+        onQueued?.(result.QueueId);
+        createDialog.handleClose();
+      }
+    },
   });
 
   const handleForm = (values) => {
