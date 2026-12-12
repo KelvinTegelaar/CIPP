@@ -7,19 +7,19 @@ import { LegacyInfrastructureDialog } from '../../../src/components/CippComponen
 // (Get-CIPPLegacyInfrastructureNotice), after serialisation by the Functions worker.
 const legacyNotice = {
   Alert:
-    'This CIPP instance is running on the legacy Function App infrastructure, which no longer receives updates starting December 2026. The new infrastructure is a single container that is faster, more reliable, cheaper to run and keeps itself up to date automatically. Migrate now to keep receiving new features and fixes. The migration keeps your storage account and Key Vault, so your configuration carries across.',
+    'This CIPP instance is running on the legacy Function App infrastructure, which is no longer supported. It does not receive security updates or new features. Migrate to the new infrastructure to get them again. The migration keeps your storage account and Key Vault, so your configuration carries across.',
   active: false,
   linkText: 'Migration guide',
   endTime: null,
   noticeId: 'legacy-function-app-infrastructure',
   startTime: null,
   maintenance: true,
-  title: 'Legacy infrastructure',
+  title: 'This instance is no longer supported',
   dismissible: false,
   prominent: true,
   blocking: true,
   cutoff: '2026-12-01T00:00:00Z',
-  type: 'warning',
+  type: 'error',
   link: 'https://docs.cipp.app/setup/maintaining-cipp/migrating-to-the-new-infrastructure',
 }
 
@@ -39,9 +39,9 @@ describe('LegacyInfrastructureDialog', () => {
   it('opens for a blocking notice and only lets people continue after the countdown', () => {
     renderWithProviders(<LegacyInfrastructureDialog alert={legacyNotice} />)
 
-    const dialog = screen.getByRole('dialog', { name: 'This CIPP instance must be migrated' })
-    expect(dialog).toHaveTextContent(/no longer receives updates starting December 2026/)
-    expect(dialog).toHaveTextContent(/faster/)
+    const dialog = screen.getByRole('dialog', { name: 'This CIPP instance is no longer supported' })
+    expect(dialog).toHaveTextContent(/does not receive security updates or new features/)
+    expect(dialog).toHaveTextContent(/returns every hour/)
 
     const guide = screen.getByRole('link', { name: 'Migration guide' })
     expect(guide).toHaveAttribute('href', legacyNotice.link)
@@ -67,27 +67,15 @@ describe('LegacyInfrastructureDialog', () => {
   })
 
   it('stays closed while a recent snooze is in force', () => {
-    window.localStorage.setItem(SNOOZE_KEY, String(Date.now() - 60 * 60 * 1000))
+    window.localStorage.setItem(SNOOZE_KEY, String(Date.now() - 30 * 60 * 1000))
     renderWithProviders(<LegacyInfrastructureDialog alert={legacyNotice} />)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('comes back once the snooze has expired', () => {
-    window.localStorage.setItem(SNOOZE_KEY, String(Date.now() - 9 * 60 * 60 * 1000))
+    window.localStorage.setItem(SNOOZE_KEY, String(Date.now() - 2 * 60 * 60 * 1000))
     renderWithProviders(<LegacyInfrastructureDialog alert={legacyNotice} />)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
-  })
-
-  it('gets more insistent once the cutoff has passed', () => {
-    vi.setSystemTime(new Date('2026-12-02T12:00:00Z'))
-    renderWithProviders(<LegacyInfrastructureDialog alert={legacyNotice} />)
-
-    const dialog = screen.getByRole('dialog')
-    expect(dialog).toHaveTextContent(/no longer receives updates\./)
-    expect(dialog).toHaveTextContent(/returns every 1 hour/)
-    expect(screen.getByRole('button', { name: /Continue without migrating/ })).toHaveTextContent(
-      '(30)'
-    )
   })
 
   it('renders nothing for a notice that is not blocking, or no notice at all', () => {

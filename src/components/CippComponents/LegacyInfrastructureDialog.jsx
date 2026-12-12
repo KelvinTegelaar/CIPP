@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import {
   Alert,
   Button,
@@ -15,10 +15,9 @@ import { CippIcons } from '../../utils/icon-registry'
 // Keyed on the notice id, like the banner, so a re-issued notice comes back for everyone.
 const SNOOZE_KEY_PREFIX = 'cipp_legacy_infrastructure_snoozed:'
 
-// The dialog always stays up for 30 seconds before it can be closed. Before the cutoff it then
-// stays away for a working shift; once updates have stopped it comes back every hour.
-const BEFORE_CUTOFF = { waitSeconds: 30, snoozeMs: 8 * 60 * 60 * 1000 }
-const AFTER_CUTOFF = { waitSeconds: 30, snoozeMs: 60 * 60 * 1000 }
+// The dialog stays up for 30 seconds before it can be closed, and comes back every hour.
+const WAIT_SECONDS = 30
+const SNOOZE_MS = 60 * 60 * 1000
 
 const readSnoozedAt = (key) => {
   try {
@@ -45,19 +44,8 @@ const subscribeToSnoozes = (listener) => {
 }
 const notifySnoozeChanged = () => snoozeListeners.forEach((listener) => listener())
 
-const toDate = (value) => {
-  if (!value) return null
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? null : date
-}
-
-const formatCutoff = (date) =>
-  new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-    date
-  )
-
 /**
- * Blocking migration dialog for instances still on the legacy Function App infrastructure.
+ * Blocking error dialog for instances still on the unsupported Function App infrastructure.
  *
  * Raised by the same GetCippAlerts entry that drives the maintenance banner, when that entry is
  * flagged "blocking". The backdrop and Escape do nothing; the only way past it is the migration
@@ -67,22 +55,15 @@ export const LegacyInfrastructureDialog = ({ alert }) => {
   const blocking = alert?.blocking === true
   const noticeId = alert?.noticeId
   const snoozeKey = noticeId ? `${SNOOZE_KEY_PREFIX}${noticeId}` : null
-  // Clock reads live in a memo and in the store snapshot rather than in render itself, so the
-  // component stays pure and re-renders cannot flip the answer on their own.
-  const { cutoffDate, pastCutoff } = useMemo(() => {
-    const date = toDate(alert?.cutoff)
-    return { cutoffDate: date, pastCutoff: Boolean(date) && date <= new Date() }
-  }, [alert?.cutoff])
-  const { waitSeconds, snoozeMs } = pastCutoff ? AFTER_CUTOFF : BEFORE_CUTOFF
 
   const getSnoozed = useCallback(() => {
     const snoozedAt = snoozeKey ? readSnoozedAt(snoozeKey) : 0
-    return Boolean(snoozedAt) && Date.now() - snoozedAt < snoozeMs
-  }, [snoozeKey, snoozeMs])
+    return Boolean(snoozedAt) && Date.now() - snoozedAt < SNOOZE_MS
+  }, [snoozeKey])
   const snoozed = useSyncExternalStore(subscribeToSnoozes, getSnoozed, () => false)
   const open = blocking && !snoozed
 
-  const [secondsLeft, setSecondsLeft] = useState(waitSeconds)
+  const [secondsLeft, setSecondsLeft] = useState(WAIT_SECONDS)
 
   // One interval for the whole countdown, torn down when it reaches zero or the dialog closes.
   useEffect(() => {
@@ -97,14 +78,13 @@ export const LegacyInfrastructureDialog = ({ alert }) => {
     if (snoozeKey) writeSnoozedAt(snoozeKey, Date.now())
     notifySnoozeChanged()
     // Re-arm the countdown so the dialog is not instantly skippable when the snooze runs out.
-    setSecondsLeft(waitSeconds)
-  }, [snoozeKey, waitSeconds])
+    setSecondsLeft(WAIT_SECONDS)
+  }, [snoozeKey])
 
   if (!blocking) return null
 
   const link = alert.link
   const canContinue = secondsLeft === 0
-  const snoozeHours = Math.round(snoozeMs / (60 * 60 * 1000))
 
   return (
     <Dialog
@@ -112,19 +92,30 @@ export const LegacyInfrastructureDialog = ({ alert }) => {
       maxWidth="md"
       fullWidth
       disableEscapeKeyDown
-      slotProps={{ backdrop: { onClick: (e) => e.stopPropagation() } }}
+      slotProps={{
+        backdrop: { onClick: (e) => e.stopPropagation() },
+        paper: { sx: { border: 3, borderColor: 'error.main' } },
+      }}
       aria-labelledby="legacy-infrastructure-dialog-title"
     >
-      <DialogTitle id="legacy-infrastructure-dialog-title">
-        This CIPP instance must be migrated
+      <DialogTitle
+        id="legacy-infrastructure-dialog-title"
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1.5,
+          bgcolor: 'error.main',
+          color: 'error.contrastText',
+        }}
+      >
+        <CippIcons.ErrorOutlined fontSize="large" />
+        This CIPP instance is no longer supported
       </DialogTitle>
       <DialogContent>
-        <Alert severity={pastCutoff ? 'error' : 'warning'} sx={{ mb: 2 }}>
-          {pastCutoff
-            ? 'This instance runs on the legacy Function App infrastructure and no longer receives updates. Every release since the cutoff, including security fixes, is missing here.'
-            : `This instance runs on the legacy Function App infrastructure, which no longer receives updates starting ${
-                cutoffDate ? formatCutoff(cutoffDate) : 'December 2026'
-              }. After that date no new features or security fixes will reach it.`}
+        <Alert severity="error" variant="filled" sx={{ mt: 3, mb: 2 }}>
+          This instance runs on the legacy Function App infrastructure, which is no longer
+          supported. It does not receive security updates or new features, so every security fix
+          released since support ended is missing here.
         </Alert>
 
         <Typography sx={{ mb: 2 }}>
@@ -161,8 +152,7 @@ export const LegacyInfrastructureDialog = ({ alert }) => {
             display: 'block',
           }}
         >
-          This reminder returns every {snoozeHours} {snoozeHours === 1 ? 'hour' : 'hours'} until
-          the instance is migrated. Questions? See the{' '}
+          This message returns every hour until the instance is migrated. Questions? See the{' '}
           <Link href={link} target="_blank" rel="noopener noreferrer">
             migration guide
           </Link>
@@ -181,7 +171,7 @@ export const LegacyInfrastructureDialog = ({ alert }) => {
             target="_blank"
             rel="noopener noreferrer"
             variant="contained"
-            color="primary"
+            color="error"
             startIcon={<CippIcons.OpenInNew />}
           >
             {alert.linkText || 'Open the migration guide'}
