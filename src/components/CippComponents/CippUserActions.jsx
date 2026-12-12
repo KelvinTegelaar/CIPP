@@ -579,6 +579,16 @@ export const useCippUserActions = () => {
       target: '_self',
     },
     {
+      label: 'Offboard User',
+      link: '/identity/administration/offboarding-wizard?tenantFilter=[Tenant]&users=[userPrincipalName]',
+      pinned: true,
+      multiPost: false,
+      icon: <CippIcons.PersonOff />,
+      color: 'warning',
+      target: '_self',
+      condition: () => canWriteUser,
+    },
+    {
       label: 'View in Entra',
       link: 'https://entra.microsoft.com/[Tenant]/#view/Microsoft_AAD_UsersAndTenants/UserProfileMenuBlade/~/overview/userId/[id]',
       pinned: true,
