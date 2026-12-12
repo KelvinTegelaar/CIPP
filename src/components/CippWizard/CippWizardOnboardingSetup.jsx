@@ -149,7 +149,7 @@ export const CippWizardOnboardingSetup = ({ formControl, tenant, note }) => {
               options={workDayOptions}
             />
           </Grid>
-          <Grid size={{ xs: 6, md: 3 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <CippFormComponent
               type="autoComplete"
               name={`${SETUP_FIELD}.workStart`}
@@ -160,7 +160,7 @@ export const CippWizardOnboardingSetup = ({ formControl, tenant, note }) => {
               options={workTimeOptions}
             />
           </Grid>
-          <Grid size={{ xs: 6, md: 3 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <CippFormComponent
               type="autoComplete"
               name={`${SETUP_FIELD}.workEnd`}
