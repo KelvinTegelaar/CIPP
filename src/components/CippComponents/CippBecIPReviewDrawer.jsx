@@ -330,7 +330,6 @@ export const CippBecIPReviewDrawer = ({
   return (
     <>
       <Button
-        size="small"
         variant="outlined"
         onClick={() => setVisible(true)}
         startIcon={<CippIcons.GppBad width={20} />}

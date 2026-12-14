@@ -21,7 +21,7 @@ import { useBrandingQuery } from './useBrandingSettings'
 export const MailFlowReportButton = ({ mailFlowData, tenantName, disabled = false }) => {
   const [dialogOpen, setDialogOpen] = useState(false)
   const tenantFilter = useSettings().currentTenant
-  const { branding, ready: brandingReady } = useBrandingQuery()
+  const { branding, ready: brandingReady } = useBrandingQuery({ reportDefaultsOnly: true, waiting: dialogOpen })
   const days = Number(mailFlowData?.days) || 14
   const hasData = Object.keys(mailFlowData?.totals ?? {}).length > 0
   const pdf = useServerPdf({

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { CippIcons } from "../../utils/icon-registry"
 import { Button, Stack, Box } from "@mui/material";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { CippOffCanvas } from "./CippOffCanvas";
 import { ApiPostCall, ApiGetCall } from "../../api/ApiCall";
 import CippFormComponent from "./CippFormComponent";
@@ -210,6 +210,9 @@ export const CippAuditLogSearchDrawer = ({
     defaultValues: buildFormValues(copySource),
   });
 
+  // The user picker lists the tenant chosen in the form, which can differ from the page's tenant.
+  const selectedTenant = useWatch({ control: formControl.control, name: "TenantFilter" })?.value;
+
   // Re-seed the form when the tenant list resolves or when a search is handed in to copy.
   useEffect(() => {
     formControl.reset(buildFormValues(copySource));
@@ -388,8 +391,25 @@ export const CippAuditLogSearchDrawer = ({
       multiple: true,
       creatable: true,
       freeSolo: true,
-      placeholder: "Enter user principal names",
-      options: [],
+      placeholder: "Select users or enter user principal names",
+      // Without a tenant in the form the picker would fall back to the page's tenant.
+      ...(selectedTenant
+        ? {
+            api: {
+              url: "/api/ListGraphRequest",
+              tenantFilter: selectedTenant,
+              queryKey: "AuditLogSearchUsers",
+              data: {
+                Endpoint: "users",
+                $select: "id,displayName,userPrincipalName",
+                $top: 999,
+              },
+              dataKey: "Results",
+              labelField: (user) => `${user.displayName} (${user.userPrincipalName})`,
+              valueField: "userPrincipalName",
+            },
+          }
+        : { options: [] }),
     },
     {
       type: "autoComplete",
@@ -474,7 +494,8 @@ export const CippAuditLogSearchDrawer = ({
         <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
           <Box sx={{ flexGrow: 1, overflowY: "auto", p: 2 }}>
             {createSearchFields.map((field, index) => (
-              <Box key={field.name} sx={{ mb: 3 }}>
+              // Keyed on the picker's tenant so a tenant change drops the previous tenant's options.
+              <Box key={`${field.name}-${field.api?.tenantFilter ?? ""}`} sx={{ mb: 3 }}>
                 <CippFormComponent {...field} formControl={formControl} />
               </Box>
             ))}

@@ -3,6 +3,7 @@ import { useTheme } from '@mui/material/styles'
 
 const STATE_LABELS = {
   Enforced: 'Enforced',
+  Partial: 'Partly covered',
   ReportOnly: 'Report-only',
   Missing: 'No policy',
   Unlicensed: 'Unlicensed',
@@ -36,6 +37,7 @@ export const CippCAPersonaMatrix = ({ matrix }) => {
 
   const colors = {
     Enforced: theme.palette.success.main,
+    Partial: theme.palette.success.main,
     ReportOnly: theme.palette.warning.main,
     Missing:
       theme.palette.mode === 'dark'
@@ -47,6 +49,22 @@ export const CippCAPersonaMatrix = ({ matrix }) => {
         ? theme.palette.grey[800]
         : theme.palette.grey[300],
   }
+
+  const swatch = (state) => ({
+    borderRadius: '4px',
+    background:
+      state === 'ReportOnly'
+        ? 'transparent'
+        : state === 'Partial'
+          ? `linear-gradient(135deg, ${colors.Partial} 50%, transparent 50%)`
+          : colors[state],
+    border:
+      state === 'ReportOnly' || state === 'Partial'
+        ? `2px solid ${colors[state]}`
+        : 'none',
+    opacity:
+      state === 'NotApplicable' ? 0.5 : state === 'Unlicensed' ? 0.55 : 1,
+  })
 
   const colTemplate = `minmax(150px, 200px) repeat(${controls.length}, minmax(28px, 1fr))`
 
@@ -120,22 +138,7 @@ export const CippCAPersonaMatrix = ({ matrix }) => {
                   <Box
                     key={`${persona}-${control}`}
                     title={tip(persona, control, cell)}
-                    sx={{
-                      height: 22,
-                      borderRadius: '4px',
-                      bgcolor:
-                        state === 'ReportOnly' ? 'transparent' : colors[state],
-                      border:
-                        state === 'ReportOnly'
-                          ? `2px solid ${colors.ReportOnly}`
-                          : 'none',
-                      opacity:
-                        state === 'NotApplicable'
-                          ? 0.5
-                          : state === 'Unlicensed'
-                            ? 0.55
-                            : 1,
-                    }}
+                    sx={{ height: 22, ...swatch(state) }}
                   />
                 )
               })}
@@ -149,24 +152,7 @@ export const CippCAPersonaMatrix = ({ matrix }) => {
             key={state}
             sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
           >
-            <Box
-              sx={{
-                width: 14,
-                height: 14,
-                borderRadius: '3px',
-                bgcolor: state === 'ReportOnly' ? 'transparent' : colors[state],
-                border:
-                  state === 'ReportOnly'
-                    ? `2px solid ${colors.ReportOnly}`
-                    : 'none',
-                opacity:
-                  state === 'NotApplicable'
-                    ? 0.5
-                    : state === 'Unlicensed'
-                      ? 0.55
-                      : 1,
-              }}
-            />
+            <Box sx={{ width: 14, height: 14, ...swatch(state) }} />
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {STATE_LABELS[state]}
             </Typography>

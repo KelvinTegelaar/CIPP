@@ -9,8 +9,8 @@ export function useSecureScore({ waiting = true } = {}) {
   const currentTenant = useSettings().currentTenant
   const isAllTenants = isMultiTenant(currentTenant)
 
-  // Live/Cached chip + Sync. Cached reads the raw Graph records the nightly SecureScore cache
-  // stores, through ListDBCache, which answers in the same { Results } envelope as the live call.
+  // Live/Cached chip + Sync. Cached reads what the nightly cache stores: the scores through ListSecureScore,
+  // the control profiles through ListDBCache, both in the same { Results } envelope as the live calls.
   const reportDB = useCippReportDB({
     apiUrl: '/api/ListDBCache',
     queryKey: 'secureScore',
@@ -54,17 +54,17 @@ export function useSecureScore({ waiting = true } = {}) {
   // has to follow it or it lands on a page that no longer exists.
   const standardsPath = baselinesEnabled ? '/tenant/baselines' : '/tenant/standards/templates'
 
+  // The newest snapshot whole (its control scores drive the page), the six before it only for the trend chart.
+  // Graph ignores $select on secure scores, so ListSecureScore trims them on the server.
   const secureScore = ApiGetCall({
-    url: cached ? '/api/ListDBCache' : '/api/ListGraphRequest',
-    data: cached
-      ? { tenantFilter: currentTenant, type: 'SecureScore' }
-      : {
-          Endpoint: 'security/secureScores',
-          tenantFilter: currentTenant,
-          $count: true,
-          noPagination: true,
-          $top: 7,
-        },
+    url: '/api/ListSecureScore',
+    data: {
+      tenantFilter: currentTenant,
+      top: 7,
+      select: 'createdDateTime,currentScore,maxScore',
+      latestFull: true,
+      ...(cached ? { UseReportDB: true } : {}),
+    },
     // The key the Sync queue tracker invalidates when the cache job finishes.
     queryKey: reportDB.resolvedQueryKey,
     // Never fetch under AllTenants: these are live per-tenant Graph reads whose results the
@@ -105,6 +105,7 @@ export function useSecureScore({ waiting = true } = {}) {
         const translation = controlScore.data.Results?.find(
           (controlTranslation) => controlTranslation.id === control.controlName
         )
+        // TODO: match against the baseline catalog's tags once classic standards are deprecated. -Bobby
         const remediation = getStandards().find((standard) =>
           standard.tag?.includes(control.controlName)
         )
@@ -113,8 +114,20 @@ export function useSecureScore({ waiting = true } = {}) {
           translation?.maxScore != null
             ? Math.max(translation.maxScore - (control.score ?? 0), 0)
             : null
+        // Graph returns the history newest first today; pick by date so the order can't bite.
+        // An entry without a usable date never beats a dated one; all undated keeps Graph's first.
+        const updatedAt = (update) => Date.parse(update.updatedDateTime) || 0
+        const statusUpdate = (translation?.controlStateUpdates ?? []).reduce(
+          (latest, update) => (!latest || updatedAt(update) > updatedAt(latest) ? update : latest),
+          null
+        )
+        const controlState =
+          statusUpdate?.state && statusUpdate.state !== 'Default' ? statusUpdate.state : null
         return {
           ...control,
+          controlState,
+          status: controlState === 'ThirdParty' ? 'Resolved by Third Party' : (controlState ?? ''),
+          statusUpdate: controlState ? statusUpdate : null,
           pointsToGain,
           percentToGain:
             pointsToGain != null && secureScoreData.maxScore

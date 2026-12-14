@@ -1,7 +1,6 @@
 import Portals from "../data/portals";
 
-// Which M365 portal links the user wants shown, resolved from user-specific settings
-// (preferred), tenant-level settings, or the all-on defaults. Pure so both the dashboard
+// Which M365 portal links the user wants shown, resolved from the user's settings or the all-on defaults. Pure so both the dashboard
 // menu and the mobile FAB sheet share one filter (and it stays unit-testable).
 export const getFilteredPortals = (settings) => {
   const defaultLinks = {
@@ -19,12 +18,7 @@ export const getFilteredPortals = (settings) => {
   };
 
   let portalLinks;
-  if (settings?.UserSpecificSettings?.portalLinks) {
-    portalLinks = {
-      ...defaultLinks,
-      ...settings.UserSpecificSettings.portalLinks,
-    };
-  } else if (settings?.portalLinks) {
+  if (settings?.portalLinks) {
     portalLinks = { ...defaultLinks, ...settings.portalLinks };
   } else {
     portalLinks = defaultLinks;

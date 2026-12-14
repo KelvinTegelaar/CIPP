@@ -2,6 +2,8 @@ import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
+import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns'
 import { renderWithProviders } from '../../test-utils'
 import { CippBecRunStatusCard } from '../../../src/components/CippCards/CippBecRunStatusCard'
 
@@ -44,6 +46,43 @@ describe('CippBecRunStatusCard', () => {
     expect(
       screen.queryByRole('button', { name: /contain user/i })
     ).not.toBeInTheDocument()
+  })
+
+  it('offers start and end pickers for a custom range and holds the run until it has a start', () => {
+    const card = (runWindow) => (
+      <LocalizationProvider dateAdapter={AdapterDateFns}>
+        <CippBecRunStatusCard
+          {...base}
+          state="none"
+          onStart={vi.fn()}
+          onRunWindowChange={vi.fn()}
+          runWindow={runWindow}
+        />
+      </LocalizationProvider>
+    )
+    const first = renderWithProviders(card({ value: 'custom' }))
+    expect(screen.getAllByText('Start').length).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText('End (leave empty for now)').length
+    ).toBeGreaterThan(0)
+    expect(
+      screen.getByText(
+        'Without Entra ID P1/P2, sign-in logs are unavailable and directory audit logs only go back 7 days (30 with).'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /run investigation/i })
+    ).toBeDisabled()
+    first.unmount()
+    const second = renderWithProviders(
+      card({ value: 'custom', start: 1764666000, end: null })
+    )
+    expect(
+      screen.getByRole('button', { name: /run investigation/i })
+    ).toBeEnabled()
+    second.unmount()
+    renderWithProviders(card({ value: '4h' }))
+    expect(screen.queryByText('Start')).not.toBeInTheDocument()
   })
 
   it('shows a queued run as waiting for a worker, with the start button disabled', () => {

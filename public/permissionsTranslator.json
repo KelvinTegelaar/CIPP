@@ -18716,5 +18716,12 @@
     "id": "68067c9d-a1be-4603-b095-3eaf54a42510",
     "origin": "Application (ProjectWorkManagement)",
     "value": "OrgSettings-Planner.ReadWrite.All"
+  },
+  {
+    "description": "Allows the app to enable hard deletion protection settings on users, applications, groups, and service principals without a signed-in user. Requires Global Administrator or Backup Administrator role.",
+    "displayName": "Enable hard deletion protection settings",
+    "id": "87f25f46-ce1e-47ed-935c-9d70b296f060",
+    "origin": "Application (Microsoft Graph)",
+    "value": "HardDeletionSetting.ReadWrite.Enable"
   }
 ]

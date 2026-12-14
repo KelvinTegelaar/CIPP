@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Alert, Chip, Container, Stack } from '@mui/material'
+import { Alert, Chip, Container, Stack, ToggleButton, ToggleButtonGroup } from '@mui/material'
 import { Grid } from '@mui/system'
+import { useRouter } from 'next/router'
 import { Layout as DashboardLayout } from '../../../../layouts/index'
 import { CippChartCard } from '../../../../components/CippCards/CippChartCard'
 import { CippDataTable } from '../../../../components/CippTable/CippDataTable'
@@ -15,12 +16,52 @@ import { tenantScope } from '../../../../utils/tenant-selection'
 // and "Enrolled user exists"; the export carries no policy id, so the name is the only marker
 const BUILT_IN_POLICY = 'Default Device Compliance Policy'
 const DEVICE_ACTION_LABELS = ['View Device', 'Sync Device']
+const VIEWS = { setting: 'By setting', device: 'By device', rows: 'All rows' }
 
 // Intune reports error codes as signed 32-bit decimals (-2016281112); admins look them up as hex (0x87D1FDE8)
 const formatErrorCode = (code) => {
   const value = Number(code)
   if (!Number.isInteger(value) || value === 0) return code
   return `0x${(value >>> 0).toString(16).toUpperCase().padStart(8, '0')} (${value})`
+}
+
+// Keeps the cache's own id, a device-policy-setting key that stays unique where a device repeats
+const formatRow = (row) => ({
+  ...row,
+  errorCode: formatErrorCode(row.errorCode),
+  builtInPolicy: row.policyName === BUILT_IN_POLICY,
+})
+
+// The shared device actions read the managed device id from `id`. Flat rows carry it as `deviceId`,
+// and a device selected once per failing setting must not be synced once per setting
+const toFlatRowAction = (action) => ({
+  ...action,
+  hideBulk: true,
+  link: action.link?.replace('[id]', '[deviceId]'),
+  data: action.data && { ...action.data, GUID: 'deviceId' },
+  customComponent:
+    action.customComponent &&
+    ((row, context) => action.customComponent({ ...row, id: row.deviceId }, context)),
+})
+
+// One row per device, carrying the settings it fails
+const groupByDevice = (rows) => {
+  const groups = new Map()
+  for (const row of rows) {
+    const key = `${row.Tenant ?? ''}|${row.deviceId}`
+    if (!groups.has(key)) {
+      const { policyName, settingName, settingStatus, errorCode, ...device } = row
+      groups.set(key, { ...device, id: row.deviceId, settings: [] })
+    }
+    groups.get(key).settings.push(formatRow(row))
+  }
+  return [...groups.values()]
+    .map((device) => ({
+      ...device,
+      settingCount: device.settings.length,
+      policyCount: new Set(device.settings.map((setting) => setting.policyName)).size,
+    }))
+    .sort((a, b) => b.settingCount - a.settingCount)
 }
 
 // One row per failing setting from the device x setting rows the export caches
@@ -39,7 +80,7 @@ const groupBySetting = (rows) => {
       })
     }
     const group = groups.get(key)
-    group.devices.push({ ...row, id: row.deviceId, errorCode: formatErrorCode(row.errorCode) })
+    group.devices.push({ ...formatRow(row), id: row.deviceId })
     group.deviceIds.add(`${row.Tenant ?? ''}|${row.deviceId}`)
     if (/error/i.test(String(row.settingStatus ?? ''))) group.errorCount += 1
   }
@@ -51,29 +92,44 @@ const groupBySetting = (rows) => {
 const Page = () => {
   const currentTenant = useSettings().currentTenant
   const [filter, setFilter] = useState(null)
+  const router = useRouter()
+  // The query is empty on the first render of the static export, so the URL is read every render
+  const [selectedView, setSelectedView] = useState(null)
+  const view = selectedView ?? (VIEWS[router.query.view] ? router.query.view : 'setting')
+  const changeView = (_event, next) => {
+    if (!next) return
+    setSelectedView(next)
+    router.replace({ pathname: router.pathname, query: { ...router.query, view: next } }, undefined, {
+      shallow: true,
+    })
+  }
 
   const reportDB = useCippReportDB({
     apiUrl: '/api/ListDeviceNonCompliance',
     queryKey: 'ListDeviceNonCompliance',
     cacheName: 'IntuneNonCompliantSettings',
     syncTitle: 'Sync Non-Compliant Settings',
+    syncConfirmText: `Sync the non-compliant devices report for ${currentTenant}? Intune takes a few minutes to prepare it, and the table reloads when it is done.`,
     allowToggle: false,
     defaultCached: true,
   })
 
   const report = ApiGetCall({
     url: reportDB.resolvedApiUrl,
-    data: { ...tenantScope(currentTenant) },
+    // Craft would otherwise answer the reload after a sync with the response it cached before it
+    data: { ...tenantScope(currentTenant), InvalidateCIPPCache: true },
     queryKey: reportDB.resolvedQueryKey,
     waiting: !!currentTenant,
   })
 
   const rows = useMemo(() => (Array.isArray(report.data) ? report.data : []), [report.data])
   const settings = useMemo(() => groupBySetting(rows), [rows])
-  const filteredSettings = useMemo(
-    () => groupBySetting(filter ? rows.filter(filter.match) : rows),
-    [rows, filter]
-  )
+  const tableData = useMemo(() => {
+    const filtered = filter ? rows.filter(filter.match) : rows
+    if (view === 'device') return groupByDevice(filtered)
+    if (view === 'rows') return filtered.map(formatRow)
+    return groupBySetting(filtered)
+  }, [rows, filter, view])
 
   const topSettings = settings.slice(0, 10)
   // The same setting can fail under several policies; name the policy only where bar labels would collide
@@ -95,7 +151,69 @@ const Page = () => {
     DEVICE_ACTION_LABELS.includes(action.label)
   )
 
-  const offCanvas = {
+  const tables = {
+    setting: {
+      title: 'Failing Compliance Settings',
+      simpleColumns: ['settingName', 'policyName', 'builtInPolicy', 'deviceCount', 'errorCount'],
+    },
+    device: {
+      title: 'Non-Compliant Devices',
+      actions: deviceActions,
+      simpleColumns: [
+        'deviceName',
+        'userPrincipalName',
+        'os',
+        'osVersion',
+        'complianceState',
+        'settingCount',
+        'policyCount',
+        'settings',
+        ...reportDB.cacheColumns,
+      ],
+    },
+    rows: {
+      title: 'Failing Settings per Device',
+      actions: deviceActions.map(toFlatRowAction),
+      simpleColumns: [
+        'deviceName',
+        'policyName',
+        'settingName',
+        'settingStatus',
+        'errorCode',
+        'builtInPolicy',
+        'userPrincipalName',
+        'complianceState',
+        'os',
+        'osVersion',
+        ...reportDB.cacheColumns,
+      ],
+    },
+  }
+
+  // Lives in the table's own header: it changes the table, not the charts or the sync
+  const viewToggle = (
+    <ToggleButtonGroup size="small" exclusive value={view} onChange={changeView}>
+      {Object.entries(VIEWS).map(([value, label]) => (
+        <ToggleButton key={value} value={value}>
+          {label}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
+  )
+
+  const deviceOffCanvas = {
+    size: 'lg',
+    children: (row) => (
+      <CippDataTable
+        noCard
+        title={`Settings failing on ${row.deviceName}`}
+        data={row.settings}
+        simpleColumns={['policyName', 'settingName', 'settingStatus', 'errorCode', 'builtInPolicy']}
+      />
+    ),
+  }
+
+  const settingOffCanvas = {
     size: 'lg',
     children: (row) => (
       <CippDataTable
@@ -140,8 +258,8 @@ const Page = () => {
           {!report.isFetching && report.isSuccess && rows.length === 0 && (
             <Alert severity="info" sx={{ mt: 1 }}>
               No failing compliance settings are cached for this tenant. Either every device is
-              compliant, or the report has not been collected yet: a sync starts an Intune export
-              that takes a few minutes, and the next sync reads it.
+              compliant, or the report has not been collected yet: a sync takes a few minutes while
+              Intune prepares the report, and the table reloads when it is done.
             </Alert>
           )}
         </Grid>
@@ -181,12 +299,16 @@ const Page = () => {
 
         <Grid size={{ md: 12, xs: 12 }}>
           <CippDataTable
-            title="Failing Compliance Settings"
+            // Each view has its own columns and row shape, so the table starts fresh on a switch
+            key={view}
+            {...tables[view]}
+            cardButton={viewToggle}
             isFetching={report.isFetching}
-            data={filteredSettings}
-            offCanvas={offCanvas}
-            offCanvasOnRowClick={true}
-            simpleColumns={['settingName', 'policyName', 'builtInPolicy', 'deviceCount', 'errorCount']}
+            // The table only shows rows it is handed, so its refresh button needs the query to re-run
+            refreshFunction={report}
+            data={tableData}
+            offCanvas={{ setting: settingOffCanvas, device: deviceOffCanvas }[view]}
+            offCanvasOnRowClick={view !== 'rows'}
           />
         </Grid>
       </Grid>

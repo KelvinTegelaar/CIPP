@@ -69,6 +69,16 @@ const detailPages = walk(PAGES, /\.jsx$/).filter((file) => {
 const importsModule = (source, module) =>
   new RegExp(`from\\s+['"][^'"]*/${module}(\\.jsx)?['"]`).test(source)
 
+// A page may take its actions and switcher from a shared header hook, so follow one hop into
+// the component files it imports.
+const componentSources = (file, source) =>
+  [...source.matchAll(/from\s+['"](\.[^'"]*\/components\/[^'"]+)['"]/g)]
+    .map((match) =>
+      path.resolve(path.dirname(file), match[1].replace(/(\.jsx)?$/, '.jsx'))
+    )
+    .filter((componentFile) => fs.existsSync(componentFile))
+    .map(read)
+
 describe('universal search action coverage', () => {
   it('finds declarations to check', () => {
     expect(declarations.length).toBeGreaterThan(0)
@@ -84,8 +94,11 @@ describe('universal search action coverage', () => {
       expect(file, `no page file for ${declaration.page}`).toBeTruthy()
       const source = read(file)
       expect(source).toContain('<HeaderedTabbedLayout')
+      const components = componentSources(file, source)
       expect(
-        importsModule(source, declaration.module),
+        [source, ...components].some((text) =>
+          importsModule(text, declaration.module)
+        ),
         `page does not import ${declaration.module}`
       ).toBe(true)
 
@@ -108,10 +121,11 @@ describe('universal search action coverage', () => {
         )
         .filter((switcherFile) => fs.existsSync(switcherFile))
         .map(read)
-      const switches = [source, ...switcherSources].some((text) =>
-        new RegExp(`queryParamKey=\\{?["']${declaration.idParam}["']`).test(
-          text
-        )
+      const switches = [source, ...switcherSources, ...components].some(
+        (text) =>
+          new RegExp(`queryParamKey=\\{?["']${declaration.idParam}["']`).test(
+            text
+          )
       )
       expect(
         switches,

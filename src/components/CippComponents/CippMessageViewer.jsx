@@ -47,6 +47,15 @@ const bytesToBase64 = (bytes) => {
 };
 const headerAddress = (headers, name) =>
   headers?.match(new RegExp(`^${name}:\\s*(.+)$`, "im"))?.[1]?.match(/[\w.+-]+@[\w.-]+/)?.[0] ?? "";
+const attachmentType = (attachment) =>
+  (attachment?.contentType ?? "text/plain").split(";")[0].trim().toLowerCase();
+const viewKind = (type) => {
+  if (type === "message/rfc822") return "message";
+  if (type === "application/pdf") return "pdf";
+  if (type.startsWith("image/") && !type.includes("svg")) return "image";
+  if (type.startsWith("text/")) return "text";
+  return null;
+};
 
 export const CippMessageViewer = ({ emailSource, emlBase64 }) => {
   const tenant = useSettings().currentTenant;
@@ -122,7 +131,8 @@ export const CippMessageViewer = ({ emailSource, emlBase64 }) => {
   };
 
   const downloadAttachment = (attachment, newTab = false) => {
-    var contentType = attachment?.contentType?.split(";")[0] ?? "text/plain";
+    var contentType = attachmentType(attachment);
+    const kind = viewKind(contentType);
     var fileBytes = attachment.data;
     if (fileBytes instanceof Uint8Array && attachment?.data64) {
       fileBytes = new Uint8Array(
@@ -133,30 +143,30 @@ export const CippMessageViewer = ({ emailSource, emlBase64 }) => {
     }
 
     var fileName = decodeMimeEncodedWords(attachment?.name) ?? "attachment";
-    const blob = new Blob([fileBytes], { type: contentType ?? "application/octet-stream" });
+    const blob = new Blob([fileBytes], { type: contentType });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    if (newTab) {
-      if (contentType.includes("rfc822")) {
+    if (newTab && kind) {
+      if (kind === "message") {
         var content =
           typeof fileBytes === "string" ? fileBytes : new TextDecoder().decode(fileBytes);
         const nestedMessage = <CippMessageViewer emailSource={content} />;
         setDialogContent(nestedMessage);
         setDialogTitle(fileName);
         setDialogOpen(true);
-      } else if (contentType.includes("pdf")) {
+      } else if (kind === "pdf") {
         const embeddedPdf = (
           <object data={url} type="application/pdf" width="100%" height="600px" />
         );
         setDialogContent(embeddedPdf);
         setDialogTitle(fileName);
         setDialogOpen(true);
-      } else if (contentType.includes("image")) {
+      } else if (kind === "image") {
         const embeddedImage = <img src={url} alt={fileName} style={{ maxWidth: "100%" }} />;
         setDialogContent(embeddedImage);
         setDialogTitle(fileName);
         setDialogOpen(true);
-      } else if (contentType.includes("text")) {
+      } else {
         const textContent =
           typeof fileBytes === "string" ? fileBytes : new TextDecoder().decode(fileBytes);
         setDialogContent(
@@ -172,10 +182,6 @@ export const CippMessageViewer = ({ emailSource, emlBase64 }) => {
         setTimeout(() => {
           URL.revokeObjectURL(url);
         }, 1000);
-      } else {
-        const newWindow = window.open();
-        newWindow.location.href = url;
-        URL.revokeObjectURL(url);
       }
     } else {
       link.href = url;
@@ -294,12 +300,14 @@ export const CippMessageViewer = ({ emailSource, emlBase64 }) => {
         setEmlContent(ReadEmlJson);
         setEmlError(false);
         if (ReadEmlJson.html) {
-          var sanitizedHtml = DOMPurify.sanitize(ReadEmlJson.html);
+          var sanitizedHtml = DOMPurify.sanitize(ReadEmlJson.html, {
+            FORBID_TAGS: ["style", "form", "input", "button", "select", "textarea"],
+          });
           var parsedHtml = ReactHtmlParser(sanitizedHtml);
           if (ReadEmlJson.attachments) {
             ReadEmlJson.attachments.forEach((attachment) => {
               if (attachment.id) {
-                var cid = attachment.id.match(/<(.*)>/)[1];
+                var cid = attachment.id.match(/<(.*)>/)?.[1] ?? attachment.id.trim();
                 var base64 = attachment.data64;
                 if (base64) {
                   const replaceCidWithBase64 = (element) => {
@@ -560,11 +568,7 @@ export const CippMessageViewer = ({ emailSource, emlBase64 }) => {
                                 <CippIcons.Download sx={{ mr: 1 }} />
                                 Download
                               </MenuItem>
-                              {(attachment?.contentType === undefined ||
-                                attachment?.contentType?.includes("text") ||
-                                attachment?.contentType?.includes("pdf") ||
-                                attachment?.contentType?.includes("image") ||
-                                attachment?.contentType?.includes("rfc822")) && (
+                              {viewKind(attachmentType(attachment)) && (
                                 <MenuItem onClick={() => downloadAttachment(attachment, true)}>
                                   <CippIcons.Visibility sx={{ mr: 1 }} />
                                   View
@@ -603,6 +607,7 @@ export const CippMessageViewer = ({ emailSource, emlBase64 }) => {
                             <Box
                               sx={{
                                 overflowX: "auto",
+                                contain: "paint",
                                 "& img": { maxWidth: "100%", height: "auto" },
                               }}
                             >

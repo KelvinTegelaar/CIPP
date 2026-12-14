@@ -20,7 +20,7 @@ import { useBrandingQuery } from './useBrandingSettings'
 export const SharingReportButton = ({ sharingData, tenantName }) => {
   const [dialogOpen, setDialogOpen] = useState(false)
   const tenantFilter = useSettings().currentTenant
-  const { branding, ready: brandingReady } = useBrandingQuery()
+  const { branding, ready: brandingReady } = useBrandingQuery({ reportDefaultsOnly: true, waiting: dialogOpen })
   const hasData = !!sharingData?.summary
   const pdf = useServerPdf({
     url: `/api/ExecGetSharingReportPdf?tenantFilter=${encodeURIComponent(tenantFilter)}&brandingPresetId=${encodeURIComponent(branding?.reportDefaults?.sharing ?? '')}`,

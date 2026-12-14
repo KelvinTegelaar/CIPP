@@ -20,7 +20,7 @@ import { useBrandingQuery } from './useBrandingSettings'
 export const PermissionsReportButton = ({ permissionsData, tenantName }) => {
   const [dialogOpen, setDialogOpen] = useState(false)
   const tenantFilter = useSettings().currentTenant
-  const { branding, ready: brandingReady } = useBrandingQuery()
+  const { branding, ready: brandingReady } = useBrandingQuery({ reportDefaultsOnly: true, waiting: dialogOpen })
   const hasData = !!permissionsData?.summary
   const pdf = useServerPdf({
     url: `/api/ExecGetPermissionsReportPdf?tenantFilter=${encodeURIComponent(tenantFilter)}&brandingPresetId=${encodeURIComponent(branding?.reportDefaults?.permissions ?? '')}`,

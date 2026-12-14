@@ -4,7 +4,12 @@ import {
   BEC_SIGNAL_GROUP,
   becFindingFlags,
   becGroupFlagged,
+  becInvestigateRequest,
   becPartnerActions,
+  becWindowEnd,
+  becWindowLabel,
+  becWindowRequest,
+  becWindowStart,
 } from '../../src/utils/bec-objectives'
 
 const finding = (key) =>
@@ -286,5 +291,125 @@ describe('bec-objectives attacker group', () => {
     expect(forms.remediation.links[0].href('contoso.com')).toBe(
       'https://security.microsoft.com/alerts?tid=contoso.com'
     )
+  })
+})
+
+describe('bec-objectives analysis window', () => {
+  const hours = {
+    ExtractedAt: '2026-12-02T14:05:00Z',
+    AnalysisWindowDays: 1,
+    AnalysisWindowKind: 'Hours',
+    AnalysisWindowStart: '2026-12-02T10:00:00Z',
+    AnalysisWindowEnd: '2026-12-02T14:00:00Z',
+  }
+
+  it('uses the exact stored start and end of a run', () => {
+    expect(becWindowStart(hours, 1).toISOString()).toBe(
+      '2026-12-02T10:00:00.000Z'
+    )
+    expect(becWindowEnd(hours).toISOString()).toBe('2026-12-02T14:00:00.000Z')
+  })
+
+  it('falls back to ExtractedAt minus the days for a run without the exact window', () => {
+    const old = { ExtractedAt: '2026-08-20T12:00:00Z', AnalysisWindowDays: 7 }
+    expect(becWindowStart(old, 7).toISOString()).toBe(
+      '2026-08-13T12:00:00.000Z'
+    )
+    expect(becWindowEnd(old).toISOString()).toBe('2026-08-20T12:00:00.000Z')
+  })
+
+  it('flags an item only inside the window, not before its start or after its end', () => {
+    const mfa = (createdDateTime) => ({ MFADevices: [{ createdDateTime }] })
+    // the 4-hour window runs 10:00-14:00
+    expect(
+      becFindingFlags({ ...hours, ...mfa('2026-12-02T08:00:00Z') }, 1)
+        .MFADevices
+    ).toBeNull()
+    expect(
+      becFindingFlags({ ...hours, ...mfa('2026-12-02T11:00:00Z') }, 1)
+        .MFADevices.count
+    ).toBe(1)
+    const custom = {
+      AnalysisWindowKind: 'Custom',
+      AnalysisWindowStart: '2026-12-01T00:00:00Z',
+      AnalysisWindowEnd: '2026-12-02T07:00:00Z',
+      ExtractedAt: '2026-12-02T14:05:00Z',
+    }
+    expect(
+      becFindingFlags({ ...custom, ...mfa('2026-12-02T08:00:00Z') }, 2)
+        .MFADevices
+    ).toBeNull()
+    expect(
+      becFindingFlags({ ...custom, ...mfa('2026-12-01T08:00:00Z') }, 2)
+        .MFADevices.count
+    ).toBe(1)
+  })
+
+  it('labels hours, days and a custom range', () => {
+    expect(becWindowLabel(hours)).toEqual({
+      label: 'Last 4 hours',
+      phrase: 'in the last 4 hours',
+    })
+    expect(
+      becWindowLabel({ ExtractedAt: '2026-12-02T14:00:00Z' }, 7).label
+    ).toBe('Last 7 days')
+    expect(
+      becWindowLabel({
+        AnalysisWindowDays: 1,
+        ExtractedAt: '2026-12-02T14:00:00Z',
+      }).phrase
+    ).toBe('in the last 1 day')
+    const custom = becWindowLabel({
+      AnalysisWindowKind: 'Custom',
+      AnalysisWindowStart: '2026-12-01T14:30:00Z',
+      AnalysisWindowEnd: '2026-12-02T09:00:00Z',
+    })
+    // en-GB, day first, in the viewer's zone
+    const at = (iso) =>
+      new Date(iso).toLocaleString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    expect(custom.label).toBe(
+      `${at('2026-12-01T14:30:00Z')} to ${at('2026-12-02T09:00:00Z')}`
+    )
+    expect(custom.phrase).toMatch(/^between .+ and .+$/)
+    expect(at('2026-12-01T14:30:00Z')).toMatch(/^1 Dec 2026, \d\d:\d\d$/)
+  })
+
+  it('turns a picked window into the request fields', () => {
+    expect(becWindowRequest('')).toEqual({})
+    expect(becWindowRequest({ label: 'Last 4 hours', value: '4h' })).toEqual({
+      windowHours: 4,
+    })
+    expect(becWindowRequest(7)).toEqual({ windowDays: 7 })
+    expect(becWindowRequest('14')).toEqual({ windowDays: 14 })
+    expect(becWindowRequest('custom')).toBeNull()
+    const start = Date.UTC(2026, 11, 1, 9, 0) / 1000
+    expect(becWindowRequest('custom', start)).toEqual({
+      windowStart: '2026-12-01T09:00:00.000Z',
+    })
+    expect(becWindowRequest('custom', start, start + 3600)).toEqual({
+      windowStart: '2026-12-01T09:00:00.000Z',
+      windowEnd: '2026-12-01T10:00:00.000Z',
+    })
+  })
+
+  it('builds one bulk request for every picked row', () => {
+    expect(
+      becInvestigateRequest([{ id: 'u1' }, { id: 'u2' }], 'id', 'contoso.com', {
+        windowDays: { label: 'Last 12 hours', value: '12h' },
+      })
+    ).toEqual({
+      tenantFilter: 'contoso.com',
+      UserIds: ['u1', 'u2'],
+      windowHours: 12,
+    })
+    expect(
+      becInvestigateRequest({ UserId: 'u3' }, 'UserId', 'contoso.com', {})
+    ).toEqual({ tenantFilter: 'contoso.com', UserIds: ['u3'] })
   })
 })

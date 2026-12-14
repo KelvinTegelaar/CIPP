@@ -104,6 +104,10 @@ const subscribeToClock = (listener) => {
 const getClockSnapshot = () => Math.floor(Date.now() / 1000)
 const getServerClockSnapshot = () => null
 
+/** The wall clock in whole epoch seconds, re-rendering once a second. Null during prerender. */
+export const useWallClock = () =>
+  useSyncExternalStore(subscribeToClock, getClockSnapshot, getServerClockSnapshot)
+
 /**
  * Live countdown to the next scheduler pass, for the CippTablePage `tableFilter` slot on the
  * Scheduled Tasks page.
@@ -122,7 +126,7 @@ const getServerClockSnapshot = () => null
  *                            screen, so it tracks the Show System Jobs toggle.
  */
 export const CippSchedulerCountdown = ({ apiUrl, queryKey }) => {
-  const clock = useSyncExternalStore(subscribeToClock, getClockSnapshot, getServerClockSnapshot)
+  const clock = useWallClock()
   const tenant = useSettings().currentTenant
   const tasks = ApiGetCallWithPagination({
     url: apiUrl,

@@ -37,9 +37,9 @@ import { CippApiDialog } from '../../../components/CippComponents/CippApiDialog'
 import { buildSyncedTemplateFields } from '../../../components/CippStandards/CippStandardsSideBar'
 import { useDialog } from '../../../hooks/use-dialog'
 import { CippFormTenantSelector } from '../../../components/CippComponents/CippFormTenantSelector'
-import CippBaselineStandardItem from '../../../components/CippBaselines/CippBaselineStandardItem'
+import CippBaselineStandardItem, { copyStandardToStage } from '../../../components/CippBaselines/CippBaselineStandardItem'
 import CippBaselineStandardDialog from '../../../components/CippBaselines/CippBaselineStandardDialog'
-import { switchVariableProblem } from '../../../components/CippBaselines/CippBaselineStandardSettings'
+import { variableBindingProblem } from '../../../components/CippBaselines/CippBaselineStandardSettings'
 import { useCustomVariableOptions } from '../../../hooks/use-custom-variables'
 import { PermissionButton } from '../../../utils/permissions'
 import { ApiGetCall, ApiPostCall } from '../../../api/ApiCall'
@@ -208,6 +208,7 @@ const StagePanel = ({
   onRemoveStandard,
   onAddStandardInstance,
   onMoveStandard,
+  onCopyStandard,
   moveTargets,
   otherBaseline,
   canRemoveStage,
@@ -310,6 +311,20 @@ const StagePanel = ({
     onMoveStandard(stageIndex, targetIndex, instanceKey, config)
   }
 
+  const handleCopyStandard = (instanceKey, targetIndex) => {
+    const config = toStandardConfig(
+      instanceKey,
+      formControl.getValues(instanceKey),
+      stage.standardConfigs
+    )
+    onCopyStandard(
+      targetIndex,
+      instanceKey,
+      config,
+      catalogByName[instanceKey.split('#')[0]]?.multiple === true
+    )
+  }
+
   // Quick add for multi-instance standards: the new instance opens immediately so the
   // operator lands in its settings instead of hunting for it in the list.
   const handleAddStandardInstance = (standardName) => {
@@ -331,7 +346,9 @@ const StagePanel = ({
       value: true,
     },
     { label: 'Alert on new deviation', field: 'alertEnabled', value: true },
+    { label: 'No alert on new deviation', field: 'alertEnabled', value: false },
     { label: 'Alert when remediated', field: 'alertOnRemediate', value: true },
+    { label: 'No alert when remediated', field: 'alertOnRemediate', value: false },
   ]
   const applyPostureToAll = (field, value) => {
     // Force the value onto every standard: dirty + touched so the form registers
@@ -884,6 +901,7 @@ const StagePanel = ({
                 onAddInstance={handleAddStandardInstance}
                 moveTargets={moveTargets(instanceKey)}
                 onMove={handleMoveStandard}
+                onCopy={handleCopyStandard}
                 otherBaseline={
                   otherBaseline && {
                     blockedReason: otherBaseline.blockedReason,
@@ -1360,6 +1378,11 @@ const Page = () => {
       })
     )
 
+  const handleCopyStandard = (targetIndex, instanceKey, config, multiple) =>
+    mutateStages((prev) =>
+      copyStandardToStage(prev, targetIndex, instanceKey, config, multiple)
+    )
+
   // Other stages a standard can move to. A stage already holding the same single-instance
   // standard is disabled so a move never overwrites its configuration.
   const moveTargetsFor = (stageIndex) => (instanceKey) => {
@@ -1535,7 +1558,7 @@ const Page = () => {
     }
   }
   // Save reads the stage forms without validating them, and collapsed standards never mount their
-  // fields, so a switch bound to a missing or non-boolean variable is caught here instead.
+  // fields, so a field bound to a missing or wrongly typed variable is caught here instead.
   const handleSave = () => {
     const problems =
       allCustomVariables.isLoading || allCustomVariables.isError
@@ -1545,10 +1568,11 @@ const Page = () => {
               const definition = catalogByName[entry.standard]
               return Object.entries(entry.variables).flatMap(([key, value]) => {
                 const variable = definition?.variables?.[key]
-                if (variable?.type !== 'switch' || variable.locked) return []
-                const problem = switchVariableProblem(
+                if (!['switch', 'number'].includes(variable?.type) || variable.locked) return []
+                const problem = variableBindingProblem(
                   value,
-                  allCustomVariables.options
+                  allCustomVariables.options,
+                  variable.type
                 )
                 return problem
                   ? [`Stage ${stageIndex + 1}, ${definition.label ?? entry.standard}, ${variable.label}: ${problem}`]
@@ -1891,6 +1915,7 @@ const Page = () => {
                     onRemoveStandard={handleRemoveStandard}
                     onAddStandardInstance={handleAddStandardInstance}
                     onMoveStandard={handleMoveStandard}
+                    onCopyStandard={handleCopyStandard}
                     moveTargets={moveTargetsFor(index)}
                     otherBaseline={otherBaseline}
                     canRemoveStage={index > 0}

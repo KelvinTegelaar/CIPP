@@ -33,7 +33,10 @@ export const BECReportDialog = ({
 }) => {
   // 'full' = the complete report; 'summary' = the executive pages only, for a C-suite reader.
   const [variant, setVariant] = useState('full')
-  const { branding, ready: brandingReady } = useBrandingQuery()
+  const { branding, ready: brandingReady } = useBrandingQuery({
+    reportDefaultsOnly: true,
+    waiting: open,
+  })
 
   const params = new URLSearchParams({
     tenantFilter: tenantFilter ?? '',

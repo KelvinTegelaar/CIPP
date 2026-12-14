@@ -128,7 +128,7 @@ const EditContactTemplate = () => {
   return (
     <CippFormPage
       formControl={formControl}
-      queryKey={`ListContactTemplates-${id}`}
+      queryKey={[`ListContactTemplates-${id}`, "Contact Templates"]}
       title={contactTemplate?.displayName ? `Contact Template: ${contactTemplate.displayName}` : "Contact Template"}
       backButtonTitle="Contact Templates"
       formPageType="Edit"

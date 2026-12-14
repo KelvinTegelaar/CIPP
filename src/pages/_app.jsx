@@ -152,6 +152,16 @@ const App = (props) => {
     setDateLocale(resolvedLocale)
   }, [])
 
+  // The account menu opens these dialogs when the quick help button is switched off
+  useEffect(() => {
+    const openHelpDialog = (event) => {
+      if (event.detail === 'supportBundle') setSupportBundleOpen(true)
+      if (event.detail === 'tutorials') setTutorialDialogOpen(true)
+    }
+    window.addEventListener('cipp-open-help-dialog', openHelpDialog)
+    return () => window.removeEventListener('cipp-open-help-dialog', openHelpDialog)
+  }, [])
+
   // Link/cache destinations are shared with AccountPopover's mobile help section — see
   // utils/help-links.js. Only the icons and SpeedDial-specific actions live here.
   const helpLinkIcons = {
@@ -254,20 +264,24 @@ const App = (props) => {
                                 right:
                                   (settings.isInitialized && settings?.showDevtools === true
                                     ? 60
-                                    : 12) + 58,
+                                    : 12) + (settings.disableQuickHelp === true ? 0 : 58),
                                 zIndex: (muiTheme) => muiTheme.zIndex.speedDial,
                               }}
                             />
                           )}
-                          <CippSpeedDial
-                            actions={speedDialActions}
-                            icon={<CippIcons.Help />}
-                            position={{
-                              bottom: 12,
-                              right:
-                                settings.isInitialized && settings?.showDevtools === true ? 60 : 12,
-                            }}
-                          />
+                          {settings.disableQuickHelp !== true && (
+                            <CippSpeedDial
+                              actions={speedDialActions}
+                              icon={<CippIcons.Help />}
+                              position={{
+                                bottom: 12,
+                                right:
+                                  settings.isInitialized && settings?.showDevtools === true
+                                    ? 60
+                                    : 12,
+                              }}
+                            />
+                          )}
                         </RTL>
                       </ThemeProvider>
                       {settings.isInitialized && settings?.showDevtools === true ? (

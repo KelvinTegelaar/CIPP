@@ -4,6 +4,7 @@ import NextLink from "next/link";
 import { Box, ButtonBase, Collapse, IconButton, Stack, SvgIcon, Typography } from "@mui/material";
 import { useSettings } from "../hooks/use-settings";
 import { useUserBookmarks } from "../hooks/use-user-bookmarks";
+import { SideNavItem } from "./side-nav-item";
 
 // alignWithRail: the pinned side nav sits beside the content area's breadcrumb rail, and the
 // two header rows share a divider line across the seam — the desktop nav passes this so the
@@ -15,7 +16,7 @@ export const SideNavBookmarks = ({ collapse = false, alignWithRail = false }) =>
   const navItemPy = compactNav ? "6px" : "12px";
   const headerPy = alignWithRail ? "2px" : navItemPy;
   const emptyStatePy = compactNav ? "4px" : "8px";
-  const { bookmarks, setBookmarks } = useUserBookmarks();
+  const { bookmarks, setBookmarks, orgBookmarkGroups } = useUserBookmarks();
   const [open, setOpen] = useState(settings.bookmarksOpen ?? false);
   const reorderMode = settings.bookmarkReorderMode || "arrows";
   const locked = settings.bookmarkLocked ?? true;
@@ -170,6 +171,49 @@ export const SideNavBookmarks = ({ collapse = false, alignWithRail = false }) =>
     });
   }, [bookmarks, sortOrder]);
 
+  // One row look for organisation and personal bookmarks
+  const bookmarkLink = (bookmark) => (
+    <ButtonBase
+      component={NextLink}
+      href={bookmark.path}
+      sx={{
+        alignItems: "center",
+        borderRadius: 1,
+        display: "flex",
+        fontFamily: (theme) => theme.typography.fontFamily,
+        fontSize: 13,
+        fontWeight: 500,
+        justifyContent: "flex-start",
+        pl: "48px",
+        py: navItemPy,
+        textAlign: "left",
+        whiteSpace: "nowrap",
+        flexGrow: 1,
+        overflow: "hidden",
+      }}
+    >
+      <Box
+        component="span"
+        sx={{
+          color: "text.secondary",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          minHeight: "24px",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+        }}
+      >
+        {bookmark.category && (
+          <Box component="span" sx={{ fontSize: 10, opacity: 0.6, lineHeight: 1.2 }}>
+            {bookmark.category}
+          </Box>
+        )}
+        {bookmark.label}
+      </Box>
+    </ButtonBase>
+  );
+
   return (
     <li>
       <Stack direction="row" sx={{
@@ -298,8 +342,22 @@ export const SideNavBookmarks = ({ collapse = false, alignWithRail = false }) =>
         </Box>
       </Stack>
       <Collapse in={!collapse && open} unmountOnExit>
-        <Stack component="ul" spacing={0} sx={{ listStyle: "none", m: 0, p: 0 }}>
+        <Stack component="ul" spacing={0.5} sx={{ listStyle: "none", m: 0, p: 0 }}>
+          {orgBookmarkGroups.map((group) => (
+            <SideNavItem key={group.name} title={group.name} depth={1}>
+              <Stack component="ul" spacing={0.5} sx={{ listStyle: "none", m: 0, p: 0 }}>
+                {group.bookmarks.map((bookmark) => (
+                  <li key={bookmark.path}>
+                    <Stack direction="row" sx={{ alignItems: "center", pl: "6px", pr: "8px" }}>
+                      {bookmarkLink(bookmark)}
+                    </Stack>
+                  </li>
+                ))}
+              </Stack>
+            </SideNavItem>
+          ))}
           {displayBookmarks.length === 0 ? (
+            orgBookmarkGroups.length > 0 ? null : (
             <li>
               <Typography
                 variant="body2"
@@ -314,8 +372,17 @@ export const SideNavBookmarks = ({ collapse = false, alignWithRail = false }) =>
                 No bookmarks added yet
               </Typography>
             </li>
+            )
           ) : (
-            displayBookmarks.map((bookmark, idx) => (
+            // Open on its own; collapsed like the rest once there are organisation groups
+            <SideNavItem
+              key={orgBookmarkGroups.length === 0}
+              title="My Bookmarks"
+              depth={1}
+              openImmediately={orgBookmarkGroups.length === 0}
+            >
+              <Stack component="ul" spacing={0.5} sx={{ listStyle: "none", m: 0, p: 0 }}>
+            {displayBookmarks.map((bookmark, idx) => (
               <li
                 key={bookmark.path}
                 ref={(el) => {
@@ -431,45 +498,7 @@ export const SideNavBookmarks = ({ collapse = false, alignWithRail = false }) =>
                       <CippIcons.DragIndicator sx={{ fontSize: 16 }} />
                     </Box>
                   )}
-                  <ButtonBase
-                    component={NextLink}
-                    href={bookmark.path}
-                    sx={{
-                      alignItems: "center",
-                      borderRadius: 1,
-                      display: "flex",
-                      fontFamily: (theme) => theme.typography.fontFamily,
-                      fontSize: 13,
-                      fontWeight: 500,
-                      justifyContent: "flex-start",
-                      pl: "36px",
-                      py: navItemPy,
-                      textAlign: "left",
-                      whiteSpace: "nowrap",
-                      flexGrow: 1,
-                      overflow: "hidden",
-                    }}
-                  >
-                    <Box
-                      component="span"
-                      sx={{
-                        color: "text.secondary",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        minHeight: "24px",
-                        display: "flex",
-                        flexDirection: "column",
-                        justifyContent: "center",
-                      }}
-                    >
-                      {bookmark.category && (
-                        <Box component="span" sx={{ fontSize: 10, opacity: 0.6, lineHeight: 1.2 }}>
-                          {bookmark.category}
-                        </Box>
-                      )}
-                      {bookmark.label}
-                    </Box>
-                  </ButtonBase>
+                  {bookmarkLink(bookmark)}
                   <Stack
                     className="bookmark-controls"
                     direction="row"
@@ -535,7 +564,9 @@ export const SideNavBookmarks = ({ collapse = false, alignWithRail = false }) =>
                   </Stack>
                 </Stack>
               </li>
-            ))
+            ))}
+              </Stack>
+            </SideNavItem>
           )}
         </Stack>
       </Collapse>

@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Layout as DashboardLayout } from '../../../layouts/index'
 import { CippIcons } from '../../../utils/icon-registry'
 import { CippTablePage } from '../../../components/CippComponents/CippTablePage.jsx'
@@ -153,10 +155,14 @@ const Page = () => {
     'Sharepoint.SiteRecycleBin.Read',
     'Sharepoint.SiteRecycleBin.ReadWrite',
   ])
+  const queryClient = useQueryClient()
+  const [refreshCount, setRefreshCount] = useState(0)
   const reportDB = useCippReportDB({
     apiUrl: '/api/ListSites?type=SharePointSiteUsage',
     queryKey: 'ListSites-SharePointSiteUsage',
-    cacheName: 'SharePointSiteUsage',
+    // The table reads SharePointSiteUsage, the storage bar SharePointUsageReport.
+    cacheName: ['SharePointSiteUsage', 'SharePointUsageReport'],
+    onSyncComplete: () => setRefreshCount((count) => count + 1),
     syncTitle: 'Sync SharePoint Sites Report',
     syncData: { Types: 'SharePointSiteUsage' },
     allowToggle: true,
@@ -193,6 +199,13 @@ const Page = () => {
           site?.lastActivityDate == null
       ),
   })
+
+  // The table's refresh button only reloads the table, so it is routed through here to reload
+  // the storage bar as well. Resetting (not refetching) keeps the page-by-page reload.
+  const refreshAll = () => {
+    setRefreshCount((count) => count + 1)
+    queryClient.resetQueries({ queryKey: [reportDB.resolvedQueryKey], exact: true })
+  }
 
   const actions = [
     {
@@ -574,6 +587,7 @@ const Page = () => {
       url: '/api/DeleteSharepointSite',
       data: {
         SiteId: 'siteId',
+        SiteUrl: 'webUrl',
       },
       confirmText:
         'Are you sure you want to delete this SharePoint site? Deleted sites can be restored from the Deleted Sites page for 93 days.',
@@ -784,9 +798,10 @@ const Page = () => {
         subTables={librarySubTables}
         cardButton={pageActions}
         dataSourceControls={reportDB.controls}
+        refreshFunction={refreshAll}
         tableFilter={
           <>
-            <CippSharePointQuotaCard />
+            <CippSharePointQuotaCard live={!reportDB.useReportDB} refreshCount={refreshCount} />
             <CippAnonymizedReportAlert show={anonymizedReport}>
               Site owner names in this report are pseudo-anonymised because Microsoft 365 report
               anonymization is enabled for this tenant. Re-sync the SharePoint Sites report after

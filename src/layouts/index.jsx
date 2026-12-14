@@ -151,7 +151,7 @@ export const Layout = (props) => {
     !!urlGroup &&
     groupList.isSuccess &&
     !(groupList.data?.Results ?? []).some((group) => group.Id === urlGroup)
-  const urlTenantPending =
+  const urlTenantDiffers =
     (!!urlTenant &&
       !urlTenantUnavailable &&
       !tenantList.isError &&
@@ -160,6 +160,15 @@ export const Layout = (props) => {
       !urlGroupUnavailable &&
       !groupList.isError &&
       currentTenant !== toTenantGroup(urlGroup))
+  // A table row action in All Tenants scopes the selection to its tenant and leaves the URL alone,
+  // so only a URL selection that was never applied keeps the page waiting.
+  const urlSelection = `${urlTenant ?? ''}|${urlGroup ?? ''}`
+  const [appliedUrlSelection, setAppliedUrlSelection] = useState(null)
+  if (!urlTenantDiffers && appliedUrlSelection !== urlSelection) {
+    setAppliedUrlSelection(urlSelection)
+  }
+  const urlTenantPending =
+    urlTenantDiffers && appliedUrlSelection !== urlSelection
   const [hideSidebar, setHideSidebar] = useState(false)
 
   const swaStatus = ApiGetCall({

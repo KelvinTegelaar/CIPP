@@ -18,10 +18,12 @@ const Page = () => {
       condition: (row) => !row.isDirSynced,
     },
     {
-      label: "Edit permissions",
+      label: "Exchange Settings",
       link: "/identity/administration/users/user/exchange?userId=[id]",
-      color: "info",
-      icon: <CippIcons.Key />,
+      pinned: true,
+      multiPost: false,
+      color: "success",
+      icon: <CippIcons.Mail />,
     },
     {
       label: "Block Sign In",

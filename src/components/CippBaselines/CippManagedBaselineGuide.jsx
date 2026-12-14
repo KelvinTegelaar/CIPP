@@ -42,7 +42,7 @@ const SectionTitle = ({ children }) => (
   </Typography>
 )
 
-const Markdown = ({ children }) => (
+export const ManagedBaselineMarkdown = ({ children }) => (
   <Box sx={markdownStyles}>
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
@@ -112,7 +112,7 @@ export const CippManagedBaselineGuide = ({ id, requestId, guid }) => {
       {result.overview && (
         <>
           <SectionTitle>Implementation Guide</SectionTitle>
-          <Markdown>{result.overview}</Markdown>
+          <ManagedBaselineMarkdown>{result.overview}</ManagedBaselineMarkdown>
         </>
       )}
       {stages.map((stage, index) => (
@@ -123,7 +123,9 @@ export const CippManagedBaselineGuide = ({ id, requestId, guid }) => {
             color="info"
             label={`Stage ${index + 1}: ${stage.name}`}
           />
-          {stage.guide && <Markdown>{stage.guide}</Markdown>}
+          {stage.guide && (
+            <ManagedBaselineMarkdown>{stage.guide}</ManagedBaselineMarkdown>
+          )}
           {asArray(stage.communications).length > 0 && (
             <Stack spacing={1} sx={{ mt: 1 }}>
               <SectionTitle>Communication Examples</SectionTitle>
@@ -159,7 +161,9 @@ export const CippManagedBaselineGuide = ({ id, requestId, guid }) => {
                     </Stack>
                     <CippCopyToClipBoard text={example.body} />
                   </Stack>
-                  <Markdown>{example.body}</Markdown>
+                  <ManagedBaselineMarkdown>
+                    {example.body}
+                  </ManagedBaselineMarkdown>
                 </Box>
               ))}
             </Stack>
@@ -170,7 +174,7 @@ export const CippManagedBaselineGuide = ({ id, requestId, guid }) => {
   )
 }
 
-// Details panel with a Guide tab beside it; the guide is only fetched once its tab is opened.
+// Details panel with a Guide tab beside it. Children may be a function that gets a way to open the guide.
 export const CippManagedBaselineGuideTabs = ({ children, ...guideProps }) => {
   const [tab, setTab] = useState(0)
   return (
@@ -187,7 +191,9 @@ export const CippManagedBaselineGuideTabs = ({ children, ...guideProps }) => {
         </Tabs>
       </Box>
       <CippCardTabPanel value={tab} index={0}>
-        {children}
+        {typeof children === 'function'
+          ? children({ openGuide: () => setTab(1) })
+          : children}
       </CippCardTabPanel>
       <CippCardTabPanel value={tab} index={1}>
         <CippManagedBaselineGuide {...guideProps} />

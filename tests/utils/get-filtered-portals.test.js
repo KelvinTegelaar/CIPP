@@ -20,30 +20,10 @@ describe("getFilteredPortals", () => {
     expect(names(getFilteredPortals(undefined))).toEqual(defaultVisible);
   });
 
-  it("hides a portal turned off in UserSpecificSettings", () => {
-    const result = getFilteredPortals({
-      UserSpecificSettings: { portalLinks: { Exchange_Portal: false } },
-    });
-
-    expect(names(result)).not.toContain("Exchange_Portal");
-    expect(names(result)).toContain("M365_Portal");
-  });
-
-  it("falls back to tenant-level portalLinks when no user-specific ones exist", () => {
+  it("hides a portal turned off in portalLinks", () => {
     const result = getFilteredPortals({ portalLinks: { Azure_Portal: false } });
 
     expect(names(result)).not.toContain("Azure_Portal");
     expect(names(result)).toContain("M365_Portal");
-  });
-
-  it("prefers UserSpecificSettings over tenant-level portalLinks", () => {
-    const result = getFilteredPortals({
-      portalLinks: { Teams_Portal: false },
-      UserSpecificSettings: { portalLinks: { Entra_Portal: false } },
-    });
-
-    // The user-specific object wins outright — the tenant-level opt-out is not merged in.
-    expect(names(result)).toContain("Teams_Portal");
-    expect(names(result)).not.toContain("Entra_Portal");
   });
 });

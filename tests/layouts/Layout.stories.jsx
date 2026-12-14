@@ -236,19 +236,19 @@ export const MaintenanceMinimal = {
 
 // Shaped exactly as Get-CIPPLegacyInfrastructureNotice emits it for a self-hosted instance that is
 // still on Function Apps. No window, so no countdown line and no Live chip - just a standing
-// warning with the migration guide.
+// error with the migration guide.
 export const LegacyInfrastructure = {
   args: { children },
   parameters: {
     msw: {
       handlers: makeHandlers([
         maintenanceAlert({
-          title: 'Legacy infrastructure',
+          title: 'This instance is no longer supported',
           Alert:
-            'This CIPP instance is running on the legacy Function App infrastructure, which will soon stop receiving updates. Migrate to the new infrastructure to keep receiving new features and fixes. The migration keeps your storage account and Key Vault, so your configuration carries across.',
+            'This CIPP instance is running on the legacy Function App infrastructure, which is no longer supported. It does not receive security updates or new features. Migrate to the new infrastructure to get them again. The migration keeps your storage account and Key Vault, so your configuration carries across.',
           link: 'https://docs.cipp.app/setup/maintaining-cipp/migrating-to-the-new-infrastructure',
           linkText: 'Migration guide',
-          type: 'warning',
+          type: 'error',
           noticeId: 'legacy-function-app-infrastructure',
           startTime: null,
           endTime: null,
@@ -262,7 +262,9 @@ export const LegacyInfrastructure = {
     const canvas = within(canvasElement)
     await step('banner warns about the legacy platform and links the migration guide', async () => {
       const banner = await waitFor(() => canvas.getByLabelText('Maintenance notice'))
-      await expect(within(banner).getByText('Legacy infrastructure')).toBeInTheDocument()
+      await expect(
+        within(banner).getByText('This instance is no longer supported')
+      ).toBeInTheDocument()
       const guide = within(banner).getByRole('link', { name: 'Migration guide' })
       await expect(guide).toHaveAttribute(
         'href',

@@ -236,9 +236,7 @@ export const CippTenantSelector = React.forwardRef((props, ref) => {
     };
 
     let portalLinks;
-    if (settings.UserSpecificSettings?.portalLinks) {
-      portalLinks = { ...defaultLinks, ...settings.UserSpecificSettings.portalLinks };
-    } else if (settings.portalLinks) {
+    if (settings.portalLinks) {
       portalLinks = { ...defaultLinks, ...settings.portalLinks };
     } else {
       portalLinks = defaultLinks;

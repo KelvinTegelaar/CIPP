@@ -122,6 +122,8 @@ export const CippWizardOnboardingReentitle = (props) => {
       `${FIELD}.AddToGroups`,
       templateGroupsToOptions(template)
     )
+    if (template?.perUserMfa === true)
+      formControl.setValue(`${FIELD}.perUserMfa`, true)
   }, [templateKey])
 
   useEffect(() => {
@@ -340,6 +342,12 @@ export const CippWizardOnboardingReentitle = (props) => {
                 </Grid>
               </Grid>
             )}
+            <CippFormComponent
+              type="switch"
+              name={`${FIELD}.perUserMfa`}
+              label="Enforce Per-User MFA"
+              formControl={formControl}
+            />
           </Stack>
         </CardContent>
       </Card>

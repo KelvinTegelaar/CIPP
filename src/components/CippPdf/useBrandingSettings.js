@@ -32,6 +32,10 @@ export const DEFAULT_BRANDING = Object.freeze({
   coverFade: true,
   // Which of the tenant's names a report prints: 'alias' (the name CIPP shows), 'name' or 'domain'.
   tenantLabel: 'alias',
+  dateFormat: 'D MMMM YYYY',
+  // Uploaded font families for headings and body text, by id; empty is the built-in Helvetica.
+  headingFontId: '',
+  bodyFontId: '',
   reportDefaults: {},
   roleColours: {},
 })
@@ -42,6 +46,8 @@ export const DEFAULT_BRANDING = Object.freeze({
  */
 export const BRANDING_QUERY_KEY = 'BrandingSettings'
 export const BRANDING_GALLERY_QUERY_KEY = 'BrandingSettings-gallery'
+// Just which preset each report type defaults to: all a report button reads, since the PDF is branded on the server.
+export const BRANDING_DEFAULTS_QUERY_KEY = 'BrandingSettings-reportDefaults'
 
 // Matches ApiGetCall's default, so the hook and the on-demand read agree on one cache entry.
 const BRANDING_STALE_TIME = 300000
@@ -59,12 +65,21 @@ const normalizeBranding = (data) =>
 export const useBrandingQuery = ({
   waiting = true,
   includeGallery = false,
+  reportDefaultsOnly = false,
 } = {}) => {
   const query = ApiGetCall({
     url: '/api/ListBrandingSettings',
     // Only the settings page needs the galleries; the selected logo and cover come back either way.
-    data: includeGallery ? { includeGallery: true } : undefined,
-    queryKey: includeGallery ? BRANDING_GALLERY_QUERY_KEY : BRANDING_QUERY_KEY,
+    data: includeGallery
+      ? { includeGallery: true }
+      : reportDefaultsOnly
+        ? { reportDefaultsOnly: true }
+        : undefined,
+    queryKey: includeGallery
+      ? BRANDING_GALLERY_QUERY_KEY
+      : reportDefaultsOnly
+        ? BRANDING_DEFAULTS_QUERY_KEY
+        : BRANDING_QUERY_KEY,
     waiting,
   })
   const branding = useMemo(() => normalizeBranding(query.data), [query.data])

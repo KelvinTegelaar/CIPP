@@ -35,11 +35,12 @@ export const CippFormCondition = (props) => {
   // Convert bracket notation to dot notation for array fields if needed
   const normalizedField = field.replace(/\[(\d+)\]/g, ".$1");
 
-  // Watch the form field value
-  const watcher = useWatch({
-    control: formControl.control,
-    name: normalizedField,
-  });
+  // A dialog that seeds its edit values runs before this subscribes, so useWatch alone misses them
+  const watcher =
+    useWatch({
+      control: formControl.control,
+      name: normalizedField,
+    }) ?? formControl.getValues(normalizedField);
 
   // Safer property access with get for nested paths
   let watchedValue = watcher;

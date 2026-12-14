@@ -152,7 +152,8 @@ export const CippUniversalSearchV2 = React.forwardRef(
     const router = useRouter();
     const { userPermissions, userRoles, checkPermissions } = usePermissions();
     const isMobile = useIsMobileLayout();
-    const { bookmarks } = useUserBookmarks();
+    const { bookmarks: ownBookmarks, orgBookmarkGroups } = useUserBookmarks();
+    const bookmarks = [...(orgBookmarkGroups ?? []).flatMap((group) => group.bookmarks), ...ownBookmarks];
     const settings = useSettings();
     const { trackRecent } = useTenantPreferences();
 

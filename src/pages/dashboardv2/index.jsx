@@ -60,10 +60,7 @@ const Page = () => {
   const [reportsMenuAnchor, setReportsMenuAnchor] = useState(null)
   // Get reportId from query params or default to the user's preferred suite (Preferences page)
   // Only use default if router is ready and reportId is still not present
-  const defaultReportId =
-    settings.UserSpecificSettings?.defaultTestSuite?.value ||
-    settings.defaultTestSuite?.value ||
-    'ztna'
+  const defaultReportId = settings.defaultTestSuite?.value || 'ztna'
   const selectedReport =
     router.isReady && !router.query.reportId
       ? defaultReportId
@@ -176,7 +173,6 @@ const Page = () => {
     currentTenantInfo.isSuccess,
     currentTenant,
     settings.portalLinks,
-    settings.UserSpecificSettings,
     withLoginHint,
   ])
 

@@ -45,7 +45,7 @@ export const CippUserInfoCard = (props) => {
   // Handle image URL with timestamp for cache busting
   const imageUrl =
     user?.id && tenant
-      ? `/api/ListUserPhoto?TenantFilter=${tenant}&UserId=${user.id}&t=${photoTimestamp}`
+      ? `/api/ListUserPhoto?TenantFilter=${tenant}&UserId=${user.id}&Size=medium&t=${photoTimestamp}`
       : undefined;
 
   const handleFileSelect = async (event) => {
@@ -253,6 +253,20 @@ export const CippUserInfoCard = (props) => {
                       </Typography>
                       <Typography variant="inherit">
                         {getCippFormatting(user?.onPremisesSyncEnabled, "onPremisesSyncEnabled")}
+                      </Typography>
+                    </Grid>
+
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <Typography variant="inherit" gutterBottom sx={{
+                        color: "text.primary"
+                      }}>
+                        Hard Deletion Protection:
+                      </Typography>
+                      <Typography variant="inherit">
+                        {getCippFormatting(
+                          user?.isHardDeleteProtectionEnabled === true,
+                          "isHardDeleteProtectionEnabled"
+                        )}
                       </Typography>
                     </Grid>
                   </Grid>

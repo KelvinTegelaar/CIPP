@@ -26,17 +26,26 @@ const CippMap = dynamic(
 )
 import {
   Button,
+  Card,
+  CardHeader,
   Dialog,
   DialogTitle,
   DialogContent,
+  Divider,
   IconButton,
+  Skeleton,
 } from '@mui/material'
+import { PropertyList } from '../../../../../components/property-list'
+import { PropertyListItem } from '../../../../../components/property-list-item'
+import { LinearProgressWithLabel } from '../../../../../components/linearProgressWithLabel'
 import { CippPropertyList } from '../../../../../components/CippComponents/CippPropertyList'
 import { CippCodeBlock } from '../../../../../components/CippComponents/CippCodeBlock'
 import { CippHead } from '../../../../../components/CippComponents/CippHead'
 import { usePermissions } from '../../../../../hooks/use-permissions'
 import { useDialog } from '../../../../../hooks/use-dialog'
 import { CippApiDialog } from '../../../../../components/CippComponents/CippApiDialog'
+import { CippUserAuditLogDialog } from '../../../../../components/CippComponents/CippUserAuditLogDialog'
+import { buildUserAuditFilter, toUserAuditRow } from '../../../../../utils/user-audit'
 
 // The only six values Graph accepts for userPreferredMethodForSecondaryAuthentication.
 // Shared by the "Set Default" dropdown, the default marker, and the system-preferred alert.
@@ -262,6 +271,7 @@ const Page = () => {
   const { userId } = router.query
   const [waiting, setWaiting] = useState(false)
   const [signInLogsDialogOpen, setSignInLogsDialogOpen] = useState(false)
+  const [auditLogDialogOpen, setAuditLogDialogOpen] = useState(false)
   const userActions = useCippUserActions()
   const { checkPermissions } = usePermissions()
   const canWriteRole = checkPermissions(['Identity.Role.ReadWrite'])
@@ -302,6 +312,20 @@ const Page = () => {
   })
   const roleAssignmentActions = useCippRoleAssignmentActions()
 
+  const canReadSharePoint = checkPermissions(['Sharepoint.Site.Read'])
+  const oneDriveTenant = router.query.tenantFilter ?? userSettingsDefaults.currentTenant
+  // A user without a OneDrive answers 404, which leaves data empty and the card on N/A
+  const oneDriveRequest = ApiGetCall({
+    url: '/api/ListUserOneDriveUsage',
+    data: { userId, tenantFilter: oneDriveTenant },
+    queryKey: `ListUserOneDriveUsage-${oneDriveTenant}-${userId}`,
+    waiting: waiting && canReadSharePoint,
+  })
+  // Ignore the cached row once the lookup has failed, so an old link and bar do not linger
+  const oneDrive = oneDriveRequest.isError ? undefined : oneDriveRequest.data?.[0]
+  const oneDriveFailed =
+    oneDriveRequest.isError && oneDriveRequest.error?.response?.status !== 404
+
   const userPrincipalName = userRequest.data?.[0]?.userPrincipalName
 
   function refreshFunction() {
@@ -326,6 +350,11 @@ const Page = () => {
         url: `/users/${userId}/managedDevices`,
         method: 'GET',
       },
+      {
+        id: 'signInActivity',
+        url: `/users/${userId}?$select=signInActivity`,
+        method: 'GET',
+      },
     ]
 
     bulkFetchedForId.current = userId
@@ -343,9 +372,14 @@ const Page = () => {
             url: `/auditLogs/signIns?$filter=(userId eq '${userId}')&$top=1`,
             method: 'GET',
           },
+          {
+            id: `directoryAudits-${userId}`,
+            url: `/auditLogs/directoryAudits?$filter=${encodeURIComponent(buildUserAuditFilter(userId, 30))}&$orderby=activityDateTime desc&$top=5`,
+            method: 'GET',
+          },
         ],
         tenantFilter,
-        noPaginateIds: ['signInLogs'],
+        noPaginateIds: ['signInLogs', `directoryAudits-${userId}`],
       },
     })
   }
@@ -371,6 +405,11 @@ const Page = () => {
   // signInPreferences is a singleton resource, so the payload is .body itself, not .body.value.
   // It can 403/404 on some tenants; everything downstream falls back to the unmarked state.
   const signInPrefs = signInPrefsData?.body ?? {}
+
+  // Graph refuses signInActivity without Entra ID P1, and the header then leaves the entry out.
+  // The id check keeps the previous user's value out of the header after a user switch.
+  const signInActivityData = bulkData?.find((item) => item.id === 'signInActivity')
+  const lastSuccessfulSignIn = signInActivityData?.body?.signInActivity?.lastSuccessfulSignInDateTime
 
   const signInLogs = signInLogsData?.body?.value || []
   const userMemberOf = userMemberOfData?.body?.value || []
@@ -408,6 +447,20 @@ const Page = () => {
             </>
           ),
         },
+        ...(signInActivityData?.status === 200 && signInActivityData.body?.id === userId
+          ? [
+              {
+                icon: <CippIcons.Login />,
+                text: lastSuccessfulSignIn ? (
+                  <>
+                    Last successful sign-in: <CippTimeAgo data={lastSuccessfulSignIn} />
+                  </>
+                ) : (
+                  'No successful sign-in recorded'
+                ),
+              },
+            ]
+          : []),
         {
           icon: <CippIcons.Launch />,
           text: (
@@ -427,6 +480,58 @@ const Page = () => {
     : []
 
   const data = userRequest.data?.[0]
+
+  // The id carries the user, so a response for the previously viewed user is never shown
+  const auditData = bulkData?.find((item) => item.id === `directoryAudits-${userId}`)
+  const auditFailed = signInRequest.isError || (auditData && auditData.status !== 200)
+  const auditLoading = !auditData && !signInRequest.isError
+  // Graph can return more rows than $top on this filter, so the preview is cut here
+  const auditEvents = (auditData?.body?.value ?? [])
+    .slice(0, 5)
+    .map((event) => toUserAuditRow(event, userId))
+  const latestAudit = auditEvents[0]
+  const latestAuditDate = latestAudit ? new Date(latestAudit.activityDateTime) : null
+  const auditLogItem = {
+    id: 1,
+    cardLabelBox: latestAuditDate
+      ? {
+          cardLabelBoxHeader: latestAuditDate.getDate().toString(),
+          cardLabelBoxText: latestAuditDate.toLocaleString('default', {
+            month: 'short',
+            year: 'numeric',
+          }),
+        }
+      : '-',
+    text: latestAudit
+      ? latestAudit.activityDisplayName
+      : auditLoading
+        ? 'Loading the latest changes'
+        : auditFailed
+          ? 'The audit log could not be loaded'
+          : 'No changes in the last 30 days',
+    subtext: latestAudit
+      ? `Changed by ${latestAudit.InitiatedBy}`
+      : auditLoading
+        ? 'The full audit log can be opened in the meantime'
+        : auditFailed
+          ? 'Open the audit log to try again'
+          : 'Nothing was changed on this account or by this user',
+    table: latestAudit
+      ? {
+          title: 'Latest Changes',
+          hideTitle: true,
+          simple: true,
+          data: auditEvents,
+          simpleColumns: [
+            'activityDateTime',
+            'activityDisplayName',
+            'Relation',
+            'InitiatedBy',
+            'Target',
+          ],
+        }
+      : undefined,
+  }
 
   // Prepare the sign-in log item
   let signInLogItem = null
@@ -1095,11 +1200,60 @@ const Page = () => {
             {/* Stacked below lg — at phone widths a 4/8 split leaves both columns too
                 narrow to hold a label, breaking the text one word per line. */}
             <Grid size={{ xs: 12, lg: 4 }}>
-              <CippUserInfoCard
-                user={data}
-                tenant={userSettingsDefaults.currentTenant}
-                isFetching={userRequest.isLoading}
-              />
+              <Stack spacing={2}>
+                <CippUserInfoCard
+                  user={data}
+                  tenant={userSettingsDefaults.currentTenant}
+                  isFetching={userRequest.isLoading}
+                />
+                {canReadSharePoint && (
+                  <Card>
+                    <CardHeader
+                      title="OneDrive"
+                      action={
+                        oneDrive?.webUrl ? (
+                          <Button
+                            size="small"
+                            startIcon={<CippIcons.Launch />}
+                            href={oneDrive.webUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Open OneDrive
+                          </Button>
+                        ) : undefined
+                      }
+                    />
+                    <Divider />
+                    <PropertyList>
+                      <PropertyListItem
+                        label="OneDrive Usage"
+                        value={
+                          oneDriveRequest.isLoading ? (
+                            <Skeleton variant="text" width={80} />
+                          ) : oneDriveFailed ? (
+                            'Could not load OneDrive usage'
+                          ) : oneDrive?.storageUsedInBytes != null &&
+                            oneDrive.storageAllocatedInBytes > 0 ? (
+                            <LinearProgressWithLabel
+                              sx={{ width: '100%' }}
+                              variant="determinate"
+                              addedLabel={`(${(oneDrive.storageUsedInBytes / 1024 ** 3).toFixed(1)} GB of ${Math.round(
+                                oneDrive.storageAllocatedInBytes / 1024 ** 3
+                              )} GB)`}
+                              value={
+                                (oneDrive.storageUsedInBytes / oneDrive.storageAllocatedInBytes) * 100
+                              }
+                            />
+                          ) : (
+                            'N/A'
+                          )
+                        }
+                      />
+                    </PropertyList>
+                  </Card>
+                )}
+              </Stack>
             </Grid>
             <Grid size={{ xs: 12, lg: 8 }}>
               <Stack spacing={3}>
@@ -1108,6 +1262,31 @@ const Page = () => {
                   isFetching={signInRequest.isPending}
                   items={signInLogItem ? [signInLogItem] : []}
                   isCollapsible={signInLogItem ? true : false}
+                />
+                <Stack
+                  direction="row"
+                  sx={{
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Typography variant="h6">Latest Changes</Typography>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={
+                      <SvgIcon fontSize="small">
+                        <CippIcons.EyeIcon />
+                      </SvgIcon>
+                    }
+                    onClick={() => setAuditLogDialogOpen(true)}
+                  >
+                    View Audit Log
+                  </Button>
+                </Stack>
+                <CippBannerListCard
+                  items={[auditLogItem]}
+                  isCollapsible={auditEvents.length > 0}
                 />
                 <Typography variant="h6">
                   Applied Conditional Access Policies
@@ -1178,6 +1357,15 @@ const Page = () => {
         userId={userId}
         tenantFilter={userSettingsDefaults.currentTenant}
       />
+      {/* Mounted per open, so the time window starts from now each time */}
+      {auditLogDialogOpen && (
+        <CippUserAuditLogDialog
+          open={true}
+          onClose={() => setAuditLogDialogOpen(false)}
+          userId={userId}
+          tenantFilter={router.query.tenantFilter ?? userSettingsDefaults.currentTenant}
+        />
+      )}
       <CippApiDialog
         createDialog={removeMethodDialog}
         title="Remove MFA Method"

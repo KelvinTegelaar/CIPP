@@ -8,7 +8,8 @@ import CippTenantGroupRuleBuilder from "./CippTenantGroupRuleBuilder";
 // The API refuses these too: onboarding owns the last one, baselines and templates treat the others as placeholders
 const reservedGroupNames = ["alltenants", "exported template", "template tenant", "excluded onboarded tenants"];
 
-const CippAddEditTenantGroups = ({ formControl, initialValues, title, backButtonTitle, hideSubmitButton = false }) => {
+// membersOnly: tenant onboarding owns the group, so only its members can change
+const CippAddEditTenantGroups = ({ formControl, initialValues, title, backButtonTitle, hideSubmitButton = false, membersOnly = false }) => {
   return (
     <>
       <Typography variant="h6">Properties</Typography>
@@ -22,6 +23,7 @@ const CippAddEditTenantGroups = ({ formControl, initialValues, title, backButton
             formControl={formControl}
             required
             fullWidth
+            disabled={membersOnly}
             validators={{
               required: "Group name is required",
               minLength: {
@@ -29,6 +31,7 @@ const CippAddEditTenantGroups = ({ formControl, initialValues, title, backButton
                 message: "Group name must be at least 2 characters long"
               },
               validate: (value) =>
+                membersOnly ||
                 !reservedGroupNames.includes(value?.trim().toLowerCase()) ||
                 `'${value.trim()}' is a reserved name. Choose a different group name.`,
             }}
@@ -42,6 +45,7 @@ const CippAddEditTenantGroups = ({ formControl, initialValues, title, backButton
             placeholder="Enter a description for this group."
             formControl={formControl}
             fullWidth
+            disabled={membersOnly}
           />
         </Grid>
 
@@ -58,6 +62,7 @@ const CippAddEditTenantGroups = ({ formControl, initialValues, title, backButton
             formControl={formControl}
             required
             defaultValue="static"
+            disabled={membersOnly}
           />
         </Grid>
 

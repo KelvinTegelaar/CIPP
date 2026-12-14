@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { CippIcons } from "../../utils/icon-registry";
-import { Button, Divider, Stack } from "@mui/material";
+import { Alert, Button, Divider, Stack } from "@mui/material";
 import { Grid } from "@mui/system";
 import { useForm, useFormState, useWatch } from "react-hook-form";
 import { CippOffCanvas } from "./CippOffCanvas";
 import CippFormComponent from "./CippFormComponent";
+import { CippFormCondition } from "./CippFormCondition";
 import { CippFormTenantSelector } from "./CippFormTenantSelector";
 import { CippApiResults } from "./CippApiResults";
 import { ApiPostCall } from "../../api/ApiCall";
@@ -41,6 +42,7 @@ const MODE_CONFIG = {
       "ListRetentionCompliancePolicy",
       "ListRetentionCompliancePolicyTemplates",
     ],
+    supportsPreservationLock: true,
     placeholder: `{
   "Name": "7-year Email Retention",
   "Comment": "Retain Exchange mail for 7 years",
@@ -148,12 +150,29 @@ export const CippDeployCompliancePolicyDrawer = ({
       TemplateList: null,
       PowerShellCommand: "",
       labelColor: "",
+      PreservationLock: false,
+      PreservationLockConfirmed: false,
     },
   });
 
   const { isValid } = useFormState({ control: formControl.control });
 
   const templateListVal = useWatch({ control: formControl.control, name: "TemplateList" });
+  const [policyJson, selectedTenants] = useWatch({
+    control: formControl.control,
+    name: ["PowerShellCommand", "selectedTenants"],
+    disabled: !config?.supportsPreservationLock,
+  });
+  const preservationLock = useWatch({ control: formControl.control, name: "PreservationLock" });
+  const preservationLockConfirmed = useWatch({
+    control: formControl.control,
+    name: "PreservationLockConfirmed",
+  });
+  const lockNotConfirmed = Boolean(
+    config?.supportsPreservationLock && preservationLock && !preservationLockConfirmed
+  );
+  const templateHoldsLock =
+    String(templateListVal?.value?.RestrictiveRetention).toLowerCase() === "true";
 
   useEffect(() => {
     if (templateListVal?.value) {
@@ -163,6 +182,19 @@ export const CippDeployCompliancePolicyDrawer = ({
       }
     }
   }, [templateListVal, formControl, config?.supportsLabelColor]);
+
+  useEffect(() => {
+    if (config?.supportsPreservationLock) {
+      formControl.setValue("PreservationLockConfirmed", false);
+    }
+  }, [
+    config?.supportsPreservationLock,
+    formControl,
+    policyJson,
+    preservationLock,
+    selectedTenants,
+    templateListVal,
+  ]);
 
   const deployPolicy = ApiPostCall({
     urlFromData: true,
@@ -176,6 +208,8 @@ export const CippDeployCompliancePolicyDrawer = ({
         TemplateList: null,
         PowerShellCommand: "",
         labelColor: "",
+        PreservationLock: false,
+        PreservationLockConfirmed: false,
       });
     }
   }, [deployPolicy.isSuccess, formControl]);
@@ -185,9 +219,16 @@ export const CippDeployCompliancePolicyDrawer = ({
   }
 
   const handleSubmit = () => {
+    if (deployPolicy.isPending) return;
     formControl.trigger();
     if (!isValid) return;
-    const { labelColor, ...values } = formControl.getValues();
+    const { labelColor, PreservationLock, PreservationLockConfirmed, ...values } =
+      formControl.getValues();
+    if (config.supportsPreservationLock) {
+      if (PreservationLock === true && PreservationLockConfirmed !== true) return;
+      values.PreservationLock = PreservationLock === true;
+      if (values.PreservationLock) formControl.setValue("PreservationLockConfirmed", false);
+    }
     if (config.supportsLabelColor && labelColor) {
       // Merge the picked color into the JSON as the 'color' advanced setting; an explicit color
       // already typed into the JSON is overridden by the picker since it is the visible control.
@@ -212,6 +253,8 @@ export const CippDeployCompliancePolicyDrawer = ({
       TemplateList: null,
       PowerShellCommand: "",
       labelColor: "",
+      PreservationLock: false,
+      PreservationLockConfirmed: false,
     });
   };
 
@@ -239,7 +282,7 @@ export const CippDeployCompliancePolicyDrawer = ({
                 variant="contained"
                 color="primary"
                 onClick={handleSubmit}
-                disabled={deployPolicy.isPending || !isValid}
+                disabled={deployPolicy.isPending || !isValid || lockNotConfirmed}
               >
                 {deployPolicy.isPending
                   ? "Deploying..."
@@ -312,6 +355,46 @@ export const CippDeployCompliancePolicyDrawer = ({
               placeholder={config.placeholder}
             />
           </Grid>
+
+          {config.supportsPreservationLock && (
+            <Grid size={{ xs: 12 }}>
+              {templateHoldsLock && (
+                <Alert severity="info" sx={{ mb: 1 }}>
+                  This template was captured from a policy with Preservation Lock. The lock is
+                  applied only if you turn on Apply Preservation Lock (permanent).
+                </Alert>
+              )}
+              <CippFormComponent
+                type="switch"
+                label="Apply Preservation Lock (permanent)"
+                name="PreservationLock"
+                formControl={formControl}
+              />
+              <CippFormCondition
+                field="PreservationLock"
+                compareType="is"
+                compareValue={true}
+                formControl={formControl}
+              >
+                <Alert severity="error" sx={{ my: 1 }}>
+                  Preservation Lock cannot be undone. Once it is set, nobody, including a Global
+                  Administrator, can disable or delete this policy, remove locations from it, or
+                  shorten its retention period, in any of the tenants selected above. On a new
+                  policy, Microsoft applies the lock only after the policy has finished
+                  distributing, so a second deploy with this switch on may be needed. On an existing
+                  policy, CIPP checks the enabled setting and retention rule settings in the
+                  template before locking the policy with its existing locations.
+                </Alert>
+                <CippFormComponent
+                  type="switch"
+                  label="I understand this cannot be undone"
+                  name="PreservationLockConfirmed"
+                  formControl={formControl}
+                  disabled={deployPolicy.isPending}
+                />
+              </CippFormCondition>
+            </Grid>
+          )}
         </Grid>
       </CippOffCanvas>
     </>

@@ -62,7 +62,7 @@ describe('CippManagedBaselineSyncPreview', () => {
     api.post = previewOf({
       overwritten: [
         item('SmartLockout|1', 'Configure Smart Lockout', {
-          changes: ['Settings', 'Automatic remediation: on to off'],
+          changes: ['Settings'],
         }),
       ],
       available: [
@@ -82,8 +82,9 @@ describe('CippManagedBaselineSyncPreview', () => {
     )
 
     expect(screen.getByText('Configure Smart Lockout')).toBeInTheDocument()
+    expect(screen.getByText('Settings')).toBeInTheDocument()
     expect(
-      screen.getByText('Settings, Automatic remediation: on to off')
+      screen.getByText(/remediation and alert switches stay as they are/)
     ).toBeInTheDocument()
     expect(screen.getByText(/1 of your own standard stays/)).toBeInTheDocument()
     const boxes = screen.getAllByRole('checkbox')
@@ -114,6 +115,21 @@ describe('CippManagedBaselineSyncPreview', () => {
     ).toBeInTheDocument()
     expect(screen.getByText(/Block legacy authentication/)).toBeInTheDocument()
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+    expect(
+      screen.queryByText(/remediation and alert switches stay as they are/)
+    ).not.toBeInTheDocument()
+  })
+
+  it('leaves the Merge warning out when nothing is overwritten', () => {
+    api.post = previewOf({ unchanged: 6 })
+    renderWithProviders(<Harness action="Merge" />)
+
+    expect(
+      screen.getByText(/already matches CyberDrain's version/)
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(/remediation and alert switches stay as they are/)
+    ).not.toBeInTheDocument()
   })
 
   it('says so when the baseline already matches', () => {

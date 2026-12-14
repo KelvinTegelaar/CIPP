@@ -20,10 +20,12 @@ const Page = () => {
       condition: (row) => !row.IsDirSynced,
     },
     {
-      label: "Edit permissions",
+      label: "Exchange Settings",
       link: "/identity/administration/users/user/exchange?userId=[ExternalDirectoryObjectId]",
-      color: "info",
-      icon: <CippIcons.Key />,
+      pinned: true,
+      multiPost: false,
+      color: "success",
+      icon: <CippIcons.Mail />,
     },
     {
       label: "Block Sign In",

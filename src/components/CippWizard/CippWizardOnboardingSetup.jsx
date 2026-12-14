@@ -9,22 +9,19 @@ import {
 } from '@mui/material'
 import { Grid } from '@mui/system'
 import { useWatch } from 'react-hook-form'
-import languageList from '../../data/languageList.json'
-import timezoneList from '../../data/timezoneList.json'
-import { isCalendarLevelMissing } from '../../utils/get-onboarding-fixes'
+import {
+  isCalendarLevelMissing,
+  isWorkingHoursIncomplete,
+  languageOptions,
+  timezoneOptions,
+  workDayOptions,
+  workTimeOptions,
+} from '../../utils/get-onboarding-fixes'
 import CippFormComponent from '../CippComponents/CippFormComponent'
 import { CippFormUserSelector } from '../CippComponents/CippFormUserSelector'
 
 export const SETUP_FIELD = 'HIDDEN_setup'
 
-const languageOptions = languageList.map((entry) => ({
-  label: `${entry.language} (${entry['Geographic area']}) - ${entry.tag}`,
-  value: entry.tag,
-}))
-const timezoneOptions = timezoneList.map((tz) => ({
-  label: `${tz.standardTime} - ${tz.timezone}`,
-  value: tz.standardTime,
-}))
 // Same levels as the calendar permissions dialog.
 const calendarLevels = [
   { value: 'Author', label: 'Author' },
@@ -39,10 +36,10 @@ const calendarLevels = [
   { value: 'AvailabilityOnly', label: 'Availability Only' },
 ]
 const mailboxAccess = [
-  ['accessNoAutomap', 'Grant Full Access (no automap)'],
-  ['accessAutomap', 'Grant Full Access (automap)'],
-  ['accessSendAs', 'Grant Send As Access'],
-  ['accessSendOnBehalf', 'Grant Send on Behalf Access'],
+  ['accessNoAutomap', "Give others Full Access to this user's mailbox (no automap)"],
+  ['accessAutomap', "Give others Full Access to this user's mailbox (automap)"],
+  ['accessSendAs', "Give others Send As on this user's mailbox"],
+  ['accessSendOnBehalf', "Give others Send on Behalf on this user's mailbox"],
 ]
 
 // Mailbox and OneDrive options the onboarding job runs once the user has a licence. The values
@@ -134,6 +131,44 @@ export const CippWizardOnboardingSetup = ({ formControl, tenant, note }) => {
               multiple={false}
               creatable={false}
               options={timezoneOptions}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <CippFormComponent
+              type="autoComplete"
+              name={`${SETUP_FIELD}.workDays`}
+              label="Working days"
+              helperText={
+                isWorkingHoursIncomplete(setup)
+                  ? 'Choose working days, a start and an end to set working hours.'
+                  : 'Uses the time zone above, or the mailbox time zone when none is chosen.'
+              }
+              formControl={formControl}
+              multiple={true}
+              creatable={false}
+              options={workDayOptions}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+            <CippFormComponent
+              type="autoComplete"
+              name={`${SETUP_FIELD}.workStart`}
+              label="Working hours start"
+              formControl={formControl}
+              multiple={false}
+              creatable={false}
+              options={workTimeOptions}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+            <CippFormComponent
+              type="autoComplete"
+              name={`${SETUP_FIELD}.workEnd`}
+              label="Working hours end"
+              formControl={formControl}
+              multiple={false}
+              creatable={false}
+              options={workTimeOptions}
             />
           </Grid>
           {mailboxAccess.map(([field, label]) => (

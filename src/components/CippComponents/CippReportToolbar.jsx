@@ -43,10 +43,7 @@ export const CippReportToolbar = () => {
   const [createDrawerOpen, setCreateDrawerOpen] = useState(false)
   const [editDrawerOpen, setEditDrawerOpen] = useState(false)
 
-  const defaultReportId =
-    settings.UserSpecificSettings?.defaultTestSuite?.value ||
-    settings.defaultTestSuite?.value ||
-    'ztna'
+  const defaultReportId = settings.defaultTestSuite?.value || 'ztna'
   const selectedReport =
     router.isReady && !router.query.reportId
       ? defaultReportId

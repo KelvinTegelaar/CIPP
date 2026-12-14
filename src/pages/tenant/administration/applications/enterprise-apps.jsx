@@ -63,6 +63,7 @@ const Page = () => {
       'tags',
       'passwordCredentials',
       'keyCredentials',
+      'isHardDeleteProtectionEnabled',
     ],
     actions: actions,
   }
@@ -84,7 +85,7 @@ const Page = () => {
   const apiParams = {
     Endpoint: 'servicePrincipals',
     $select:
-      'id,appId,displayName,createdDateTime,accountEnabled,homepage,publisherName,signInAudience,replyUrls,verifiedPublisher,info,applicationTemplateId,appOwnerOrganizationId,tags,passwordCredentials,keyCredentials',
+      'id,appId,displayName,createdDateTime,accountEnabled,homepage,publisherName,signInAudience,replyUrls,verifiedPublisher,info,applicationTemplateId,appOwnerOrganizationId,tags,passwordCredentials,keyCredentials,isHardDeleteProtectionEnabled',
     // By owner, not Entra's integrated-app tag: service principals created through Graph, as CIPP deploys apps, lack it.
     ...(!showMicrosoftApps && {
       $filter: `not(appOwnerOrganizationId in (${microsoftTenantIds.join(', ')}))`,

@@ -33,7 +33,9 @@ import {
   TimelineSeparator,
 } from '@mui/lab'
 import { Grid } from '@mui/system'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useForm, useWatch } from 'react-hook-form'
 import { useRouter } from 'next/router'
 import NextLink from 'next/link'
 import { Layout as DashboardLayout } from '../../../../layouts/index'
@@ -53,6 +55,7 @@ import { CippFormTemplateTenantSelector } from '../../../../components/CippCompo
 import CippBaselineWhatIfReport, {
   describeStageConditions,
 } from '../../../../components/CippBaselines/CippBaselineWhatIfReport'
+import { CippBaselineNextRun } from '../../../../components/CippBaselines/CippBaselineNextRun'
 import CippBaselineStandardSettings, {
   variableValuesFromExpected,
 } from '../../../../components/CippBaselines/CippBaselineStandardSettings'
@@ -433,7 +436,13 @@ const historyEventMessage = (event) => {
 const StandardRunHistory = ({ tenantFilter, standardName, children }) => {
   const runs = ApiGetCall({
     url: '/api/ListBaselineAlignment',
-    data: { tenantFilter, history: true, standard: standardName, pageSize: 5 },
+    data: {
+      tenantFilter,
+      history: true,
+      standard: standardName,
+      pageSize: 5,
+      InvalidateCIPPCache: true,
+    },
     queryKey: `ListBaselineAlignment-${tenantFilter}-history-${standardName}`,
     waiting: !!tenantFilter && !!standardName,
   })
@@ -725,6 +734,19 @@ const jsonBox = (value, isCompliant) => (
 
 const VIEW_MODES = ['tenant', 'standard', 'template', 'history']
 
+// The baseline run the tracker follows. Kept outside the component because a tenant switch
+// remounts the page; released when the run ends.
+let trackedRun = null
+const trackedRunListeners = new Set()
+const setTrackedRun = (queueId) => {
+  trackedRun = queueId
+  trackedRunListeners.forEach((listener) => listener())
+}
+const subscribeTrackedRun = (listener) => {
+  trackedRunListeners.add(listener)
+  return () => trackedRunListeners.delete(listener)
+}
+
 const Page = () => {
   const pageTitle = 'Baseline Alignment'
   const router = useRouter()
@@ -796,20 +818,33 @@ const Page = () => {
 
   // Refetch everything baseline-related after any triage/run/override action:
   // the wildcard invalidates every ListBaseline* query, including the '-table'
-  // keys the table instances register. The queue key re-discovers the run a
-  // Compare/Remediate/Run action just started, so the progress tracker appears.
-  const relatedQueryKeys = ['ListBaseline*', 'ListCippQueue-BaselineRun']
+  // keys the table instances register.
+  const relatedQueryKeys = ['ListBaseline*']
 
-  // Live run progress: baseline runs tag their queue entry with this reference;
-  // the newest one drives the tracker chip next to the view toggle.
+  // Live run progress: the tracker follows the run this page last started. After a
+  // reload it picks up a baseline run of the caller's that is still going (only those are
+  // Cancellable), found by the name Start-CIPPBaselineOrchestrator gives its queue entry.
+  const queryClient = useQueryClient()
+  const trackedQueueId = useSyncExternalStore(
+    subscribeTrackedRun,
+    () => trackedRun,
+    () => null
+  )
+  const trackRun = (result) => {
+    if (result?.Metadata?.QueueId) setTrackedRun(result.Metadata.QueueId)
+  }
   const baselineQueues = ApiGetCall({
     url: '/api/ListCippQueue',
-    data: { Reference: 'BaselineRun' },
-    queryKey: 'ListCippQueue-BaselineRun',
+    queryKey: 'CippQueue-own',
+    staleTime: 0,
   })
-  const latestBaselineQueueId = Array.isArray(baselineQueues.data)
-    ? baselineQueues.data[0]?.RowKey
-    : baselineQueues.data?.RowKey
+  const ownRunningQueueId = [baselineQueues.data]
+    .flat()
+    .find((queue) => queue?.Cancellable && String(queue.Name).startsWith('Baseline '))?.QueueId
+  // Held until the tracker itself sees the run end, so a list refresh cannot withdraw it early.
+  useEffect(() => {
+    if (ownRunningQueueId && !trackedRun) setTrackedRun(ownRunningQueueId)
+  }, [ownRunningQueueId])
 
   // Deep link support: /tenant/baselines/alignment?status=Drift lands with the
   // table pre-filtered (the Fleet Overview tiles link here).
@@ -819,7 +854,8 @@ const Page = () => {
 
   const resolvedApi = ApiGetCall({
     url: '/api/ListBaselineAlignment',
-    data: { tenantFilter: currentTenant },
+    // Run results are written in the background, so a cached response would show the state before the run.
+    data: { tenantFilter: currentTenant, InvalidateCIPPCache: true },
     queryKey: `ListBaselineAlignment-${currentTenant}`,
     waiting:
       (isTenantView || viewMode === 'history') &&
@@ -871,6 +907,7 @@ const Page = () => {
     data: {
       tenantFilter: currentTenant,
       history: true,
+      InvalidateCIPPCache: true,
       since: historySince,
       pageSize: 500,
       standard: historyFilters.standard.join(','),
@@ -981,11 +1018,119 @@ const Page = () => {
     </Stack>
   )
 
+  // Shared by the Create Tenant Override row action and the Add Tenant Override dialog.
+  const overrideDefaults = (row) => {
+    const effectiveTier = (row?.inheritance ?? []).find((tier) => tier.effective)
+    return {
+      ...expiryDefaults(),
+      remediateEnabled: effectiveTier?.remediateEnabled === true,
+      alertEnabled: effectiveTier?.alertEnabled ?? true,
+    }
+  }
+  const overrideFormBody = ({ formHook, row, namePrefix = 'variables' }) => {
+    const standard = findDefinition(row.standardName)
+    if (!standard) return null
+    return (
+      <Stack spacing={2} sx={{ mt: 2 }}>
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
+          {row.uncovered
+            ? 'No baseline assigned to this tenant applies this standard yet. Saving creates a tenant-specific override that takes effect on the next run, even if the tenant is excluded from every baseline or has not reached the stage that applies it. Leave automatic fixing off to only report on the setting.'
+            : Object.keys(standard.variables ?? {}).length > 0
+            ? `The settings below are pre-filled with what ${row.sourceTemplate} currently applies to this tenant. Saving creates a tenant-specific override that replaces them.`
+            : `Saving creates a tenant-specific override that decides whether this standard is fixed automatically and alerted on for this tenant, whatever ${row.sourceTemplate} says.`}
+        </Typography>
+        <CippBaselineStandardSettings
+          standard={standard}
+          formControl={formHook}
+          namePrefix={namePrefix}
+          initialValues={variableValuesFromExpected(
+            standard,
+            row.expectedValue,
+            (row.inheritance ?? []).find((tier) => tier.effective)?.value
+          )}
+        />
+        <CippFormComponent
+          type="switch"
+          name="remediateEnabled"
+          label="Automatically fix this when the setting drifts"
+          formControl={formHook}
+        />
+        <CippFormComponent
+          type="switch"
+          name="alertEnabled"
+          label="Alert on new deviation"
+          formControl={formHook}
+        />
+        <CippFormComponent
+          type="textField"
+          name="reason"
+          label="Reason"
+          formControl={formHook}
+          validators={{ required: 'A reason is required' }}
+          required
+        />
+        {expiryField(formHook)}
+      </Stack>
+    );
+  }
+
+  // Add Tenant Override: the same dialog body, for any standard in the catalog. Standards an
+  // assigned baseline configures pre-fill from their row; the rest start blank with fixing off.
+  const addOverrideDialog = useDialog()
+  const addOverrideForm = useForm({ mode: 'onChange' })
+  const pickedStandard = useWatch({ control: addOverrideForm.control, name: 'standardPick' })?.value
+  const overrideCandidates = tenant.rows.filter(
+    (row) =>
+      findDefinition(row.standardName) &&
+      row.sourceTemplate !== 'Tenant Override' &&
+      !isManualTaskRow(row)
+  )
+  const coveredStandards = new Set(tenant.rows.map((row) => `${row.standardName}`.split('#')[0]))
+  // Multi-instance standards need an instance to target, so they are only offered from a row.
+  const uncoveredCandidates = (Array.isArray(catalog) ? catalog : []).filter(
+    (entry) => !entry.multiple && !entry.manual && !coveredStandards.has(entry.name)
+  )
+  const overrideOptions = [
+    ...overrideCandidates.map((row) => ({
+      label: row.standardLabel ?? row.standardName,
+      value: row.standardName,
+    })),
+    ...uncoveredCandidates.map((entry) => ({
+      label: `${entry.label ?? entry.name} (not in an assigned baseline)`,
+      value: entry.name,
+    })),
+  ]
+  const pickedOverrideRow =
+    tenant.rows.find((row) => row.standardName === pickedStandard) ??
+    (uncoveredCandidates.some((entry) => entry.name === pickedStandard)
+      ? {
+          standardName: pickedStandard,
+          standardLabel: findDefinition(pickedStandard)?.label ?? pickedStandard,
+          tenantFilter: currentTenant,
+          uncovered: true,
+        }
+      : undefined)
+  // Each standard keeps its own settings fields, so switching the pick never carries values over.
+  const pickedVariablesKey = (standardName) => `s_${String(standardName).replace(/\W/g, '_')}`
+  useEffect(() => {
+    if (!pickedOverrideRow) return
+    const { expires, ...defaults } = overrideDefaults(pickedOverrideRow)
+    const posture = pickedOverrideRow.uncovered
+      ? { remediateEnabled: false, alertEnabled: false }
+      : defaults
+    Object.entries(posture).forEach(([name, value]) => addOverrideForm.setValue(name, value))
+    if (expires && !addOverrideForm.getValues('expires')) addOverrideForm.setValue('expires', expires)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickedStandard])
+
   const tenantActions = [
     {
       label: 'Compare Now',
       type: 'POST',
       url: '/api/ExecBaselineRun',
+      onSuccess: trackRun,
       icon: <CippIcons.Compare />,
       color: 'info',
       data: {
@@ -1006,6 +1151,7 @@ const Page = () => {
       label: 'Remediate Now',
       type: 'POST',
       url: '/api/ExecBaselineRun',
+      onSuccess: trackRun,
       icon: <CippIcons.PlayArrow />,
       color: 'success',
       // One request per tenant: the backend refuses a second CA deploy for a tenant while one runs.
@@ -1137,65 +1283,13 @@ const Page = () => {
       color: 'info',
       // Overrides configure ONE tenant's settings in a dialog - meaningless as a bulk action.
       hideBulk: true,
-      defaultvalues: (row) => {
-        const effectiveTier = (row?.inheritance ?? []).find((tier) => tier.effective)
-        return {
-          ...expiryDefaults(),
-          remediateEnabled: effectiveTier?.remediateEnabled === true,
-          alertEnabled: effectiveTier?.alertEnabled ?? true,
-        }
-      },
+      defaultvalues: overrideDefaults,
       data: {
         action: '!createOverride',
         tenantFilter: 'tenantFilter',
         standard: 'standardName',
       },
-      children: ({ formHook, row }) => {
-        const standard = findDefinition(row.standardName)
-        if (!standard) return null
-        return (
-          <Stack spacing={2} sx={{ mt: 2 }}>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
-              The settings below are pre-filled with what {row.sourceTemplate}{' '}
-              currently applies to this tenant. Saving creates a tenant-specific
-              override that replaces them.
-            </Typography>
-            <CippBaselineStandardSettings
-              standard={standard}
-              formControl={formHook}
-              namePrefix="variables"
-              initialValues={variableValuesFromExpected(
-                standard,
-                row.expectedValue,
-                (row.inheritance ?? []).find((tier) => tier.effective)?.value
-              )}
-            />
-            <CippFormComponent
-              type="switch"
-              name="remediateEnabled"
-              label="Automatically fix this when the setting drifts"
-              formControl={formHook}
-            />
-            <CippFormComponent
-              type="switch"
-              name="alertEnabled"
-              label="Alert on new deviation"
-              formControl={formHook}
-            />
-            <CippFormComponent
-              type="textField"
-              name="reason"
-              label="Reason"
-              formControl={formHook}
-              validators={{ required: 'A reason is required' }}
-              required
-            />
-            {expiryField(formHook)}
-          </Stack>
-        );
-      },
+      children: overrideFormBody,
       confirmText:
         'Create a tenant-specific override of [standardLabel] for [tenantFilter]? When it expires, the next baseline run removes it and the inherited configuration applies again.',
       multiPost: false,
@@ -1203,10 +1297,7 @@ const Page = () => {
       condition: (row) => {
         const standard = findDefinition(row.standardName)
         // An existing override is removed, not re-created.
-        return (
-          row.sourceTemplate !== 'Tenant Override' &&
-          Object.keys(standard?.variables ?? {}).length > 0
-        )
+        return Boolean(standard) && row.sourceTemplate !== 'Tenant Override'
       },
       hideCondition: (row) => isManualTaskRow(row),
     },
@@ -1236,6 +1327,7 @@ const Page = () => {
       label: 'Deploy To All Tenants',
       type: 'POST',
       url: '/api/ExecBaselineRun',
+      onSuccess: trackRun,
       icon: <CippIcons.PlayArrow />,
       color: 'success',
       data: {
@@ -1271,6 +1363,7 @@ const Page = () => {
       label: 'Compare All Tenants',
       type: 'POST',
       url: '/api/ExecBaselineRun',
+      onSuccess: trackRun,
       icon: <CippIcons.Compare />,
       color: 'info',
       data: {
@@ -2265,6 +2358,7 @@ const Page = () => {
       label: 'Run Baseline Now',
       type: 'POST',
       url: '/api/ExecBaselineRun',
+      onSuccess: trackRun,
       icon: <CippIcons.PlayArrow />,
       color: 'info',
       data: { mode: '!run', templateId: 'GUID' },
@@ -2391,8 +2485,8 @@ const Page = () => {
                     <Typography variant="caption" sx={{
                       color: "text.secondary"
                     }}>
-                      Entered{' '}
-                      {parseCippDate(state.enteredStageAt).toLocaleDateString()}
+                      {state.enteredStageAt &&
+                        `Entered ${parseCippDate(state.enteredStageAt).toLocaleDateString()}`}
                     </Typography>
                   </Box>
                   <Stack direction="row" spacing={1} sx={{
@@ -2541,7 +2635,7 @@ const Page = () => {
   ]
 
   // Page-level view selector, shown above the score bar and table.
-  const modeToggle = (
+  const viewToggle = (
     <ToggleButtonGroup
       value={viewMode}
       exclusive
@@ -2606,6 +2700,33 @@ const Page = () => {
     </ToggleButtonGroup>
   )
 
+  const modeToggle = (
+    <Stack
+      direction="row"
+      spacing={2}
+      useFlexGap
+      // Takes the space the buttons beside it leave, so the countdown wraps before they do.
+      sx={{ alignItems: 'center', flexWrap: 'wrap', flex: '1 1 0', minWidth: 0 }}
+    >
+      {viewToggle}
+      <CippQueueTracker
+        queueId={trackedQueueId}
+        queryKey="BaselineRun"
+        title="Baseline Run"
+        onQueueComplete={() => {
+          if (trackedRun === trackedQueueId) setTrackedRun(null)
+          queryClient.invalidateQueries({
+            predicate: (query) =>
+              ['ListBaseline', 'CippQueue-own'].some((key) =>
+                String(query.queryKey?.[0]).startsWith(key)
+              ),
+          })
+        }}
+      />
+      <CippBaselineNextRun />
+    </Stack>
+  )
+
   const rolloutCard = (
     <CippButtonCard title={`Assigned Baselines - ${tenant.displayName}`}>
       {stageStates.length === 0 && (
@@ -2649,8 +2770,8 @@ const Page = () => {
                   <Typography variant="caption" sx={{
                     color: "text.secondary"
                   }}>
-                    Entered{' '}
-                    {parseCippDate(state.enteredStageAt).toLocaleDateString()}
+                    {state.enteredStageAt &&
+                      `Entered ${parseCippDate(state.enteredStageAt).toLocaleDateString()}`}
                   </Typography>
                 </Box>
                 <Stack
@@ -3644,11 +3765,13 @@ const Page = () => {
                 >
                   Run All Assigned Baselines
                 </Button>
-                <CippQueueTracker
-                  queueId={latestBaselineQueueId}
-                  queryKey={`ListBaselineAlignment-${currentTenant}`}
-                  title="Baseline Run"
-                />
+                <Button
+                  variant="outlined"
+                  startIcon={<CippIcons.Tune />}
+                  onClick={addOverrideDialog.handleOpen}
+                >
+                  Add Tenant Override
+                </Button>
                 <CippBaselineWhatIfReport
                   tenant={tenant}
                   stageStates={stageStates}
@@ -3689,6 +3812,7 @@ const Page = () => {
               title="Run All Assigned Baselines"
               api={{
                 url: '/api/ExecBaselineRun',
+                onSuccess: trackRun,
                 type: 'POST',
                 data: { mode: '!run', tenantFilter: 'tenantFilter' },
                 confirmText:
@@ -3697,6 +3821,54 @@ const Page = () => {
               }}
               row={{ tenantFilter: currentTenant }}
             />
+            <CippApiDialog
+              createDialog={addOverrideDialog}
+              title="Add Tenant Override"
+              formHook={addOverrideForm}
+              api={{
+                url: '/api/ExecBaselineOverride',
+                type: 'POST',
+                confirmText:
+                  'Override a standard for [tenantFilter] only. The override replaces whatever the assigned baselines apply to that standard on this tenant, and is in effect from the next run.',
+                customDataformatter: (row, action, formData) => ({
+                  action: 'createOverride',
+                  tenantFilter: currentTenant,
+                  standard: row.standardName,
+                  variables: formData.pickedVariables?.[pickedVariablesKey(row.standardName)] ?? {},
+                  remediateEnabled: formData.remediateEnabled,
+                  alertEnabled: formData.alertEnabled,
+                  reason: formData.reason,
+                  expires: formData.expires,
+                }),
+                relatedQueryKeys,
+              }}
+              row={pickedOverrideRow ?? { tenantFilter: currentTenant }}
+            >
+              {({ formHook, row }) => (
+                <>
+                  <CippFormComponent
+                    type="autoComplete"
+                    name="standardPick"
+                    label="Standard"
+                    multiple={false}
+                    creatable={false}
+                    options={overrideOptions}
+                    formControl={formHook}
+                    validators={{ required: 'Pick a standard' }}
+                    required
+                  />
+                  {row.standardName && (
+                    <Box key={row.standardName}>
+                      {overrideFormBody({
+                        formHook,
+                        row,
+                        namePrefix: `pickedVariables.${pickedVariablesKey(row.standardName)}`,
+                      })}
+                    </Box>
+                  )}
+                </>
+              )}
+            </CippApiDialog>
           </Stack>
         </Container>
       </>

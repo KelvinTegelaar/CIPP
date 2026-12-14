@@ -288,6 +288,13 @@ const Page = () => {
                     label="Remove the quarantine release request alert created by the CIPP standard."
                     type="switch"
                   />
+                  <CippFormComponent
+                    formControl={formControl}
+                    name="RemoveCrossTenantPartner"
+                    label="Remove your partner tenant from the customer's Cross-Tenant Access settings."
+                    helperText="Deletes the partner organisation entry in the customer tenant, including any trust, B2B and user sync settings for your tenant."
+                    type="switch"
+                  />
                 </Stack>
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>

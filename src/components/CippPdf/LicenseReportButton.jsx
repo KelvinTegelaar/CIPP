@@ -70,7 +70,10 @@ export const LicenseReportButton = ({
   const [dialogOpen, setDialogOpen] = useState(false)
   const [sections, setSections] = useState(DEFAULT_LICENSE_REPORT_SECTIONS)
   const tenantFilter = useSettings().currentTenant
-  const { branding, ready: brandingReady } = useBrandingQuery()
+  const { branding, ready: brandingReady } = useBrandingQuery({
+    reportDefaultsOnly: true,
+    waiting: dialogOpen,
+  })
   const hasData = !!report?.Summary && report.Summary.DataAvailable !== false
   const pdf = useServerPdf({
     url: '/api/ExecGetLicenseReportPdf',

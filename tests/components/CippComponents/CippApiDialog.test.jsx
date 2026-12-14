@@ -172,6 +172,14 @@ describe('CippApiDialog', () => {
     expect(screen.getByText('Remove the 2 selected rows from Finance?')).toBeInTheDocument()
   })
 
+  it('builds its fields from the row when fields is a function', () => {
+    const fields = (r) => [
+      { type: 'textField', name: 'note', label: r.id === 'user-1' ? 'Note for this user' : 'Note' },
+    ]
+    renderDialog({ fields })
+    expect(screen.getAllByLabelText('Note for this user').length).toBeGreaterThan(0)
+  })
+
   it('interpolates a confirmText function result', () => {
     const confirmText = vi.fn((r) => (Array.isArray(r) ? 'bulk' : 'Disable [userPrincipalName]?'))
     renderDialog({ api: { ...baseApi, confirmText } })

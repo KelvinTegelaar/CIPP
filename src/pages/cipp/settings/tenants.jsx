@@ -252,11 +252,11 @@ const Page = () => {
           },
         ]}
         api={{
-          url: "/api/ListTenants",
+          url: "/api/ExecTenantRefresh",
           confirmText:
             "This will refresh the tenant and update the tenant details. This can be used to force a tenant to reappear in the list. Run this with no Tenant Filter to refresh all tenants.",
-          type: "GET",
-          data: { TriggerRefresh: "!true" },
+          type: "POST",
+          data: {},
           replacementBehaviour: "removeNulls",
           relatedQueryKeys: ["tenants-table", "TenantSelector"],
         }}

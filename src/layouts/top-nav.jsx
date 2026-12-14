@@ -16,6 +16,7 @@ import {
   List,
   ListItem,
   ListItemText,
+  ListSubheader,
   Typography,
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
@@ -39,7 +40,7 @@ export const TopNav = (props) => {
   const universalSearchDialog = useDialog()
   const { onNavOpen } = props
   const settings = useSettings()
-  const { bookmarks, setBookmarks } = useUserBookmarks()
+  const { bookmarks, setBookmarks, orgBookmarkGroups } = useUserBookmarks()
   // same gate as the side nav in layouts/index.js, the hamburger below is the drawer's only opener
   const navCollapsed = useIsMobileLayout()
   const showPopoverBookmarks = settings.bookmarkPopover === true
@@ -470,12 +471,35 @@ export const TopNav = (props) => {
                     </Typography>
                   </ListItem>
                   <Divider />
+                  {orgBookmarkGroups.map((group) => (
+                    <Box component="li" key={group.name} sx={{ listStyle: 'none' }}>
+                      <List disablePadding subheader={<ListSubheader disableSticky sx={{ lineHeight: '32px' }}>{group.name}</ListSubheader>}>
+                        {group.bookmarks.map((bookmark) => (
+                          <ListItem key={bookmark.path} sx={{ color: 'text.primary' }}>
+                            <Box
+                              component={NextLink}
+                              href={bookmark.path}
+                              onClick={() => handleBookmarkClose()}
+                              sx={{ textDecoration: 'none', color: 'inherit', flexGrow: 1 }}
+                            >
+                              <Typography variant="body2">{bookmark.label}</Typography>
+                            </Box>
+                          </ListItem>
+                        ))}
+                      </List>
+                    </Box>
+                  ))}
+                  {orgBookmarkGroups.length > 0 && displayBookmarks.length > 0 && (
+                    <ListSubheader disableSticky sx={{ lineHeight: '32px' }}>My bookmarks</ListSubheader>
+                  )}
                   {displayBookmarks.length === 0 ? (
+                    orgBookmarkGroups.length > 0 ? null : (
                     <ListItem>
                       <ListItemText
                         primary={<Typography variant="body2">No bookmarks added yet</Typography>}
                       />
                     </ListItem>
+                    )
                   ) : (
                     displayBookmarks.map((bookmark, idx) => (
                       <ListItem

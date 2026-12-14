@@ -178,5 +178,32 @@
       "$select": "id,displayName,userPrincipalName,accountEnabled,mail,proxyAddresses,createdDateTime,%cippuserschema%.mailboxType"
     },
     "isBuiltin": true
+  },
+  {
+    "name": "Users with Hard Deletion Protection",
+    "id": "89dbd5fa-5716-46f3-8438-b8f353d49859",
+    "params": {
+      "endpoint": "/users",
+      "$filter": "isHardDeleteProtectionEnabled eq true"
+    },
+    "isBuiltin": true
+  },
+  {
+    "name": "Enterprise Applications with Hard Deletion Protection",
+    "id": "a7411880-161c-4386-9766-c12116029003",
+    "params": {
+      "endpoint": "servicePrincipals",
+      "$filter": "isHardDeleteProtectionEnabled eq true"
+    },
+    "isBuiltin": true
+  },
+  {
+    "name": "App Registrations with Hard Deletion Protection",
+    "id": "f75e5231-dfce-42ed-aeec-f3278eeb458c",
+    "params": {
+      "endpoint": "applications",
+      "$filter": "isHardDeleteProtectionEnabled eq true"
+    },
+    "isBuiltin": true
   }
 ]

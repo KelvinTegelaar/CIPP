@@ -3,6 +3,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders, settingsWith } from '../test-utils'
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
+import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns'
 
 const tablePage = vi.hoisted(() => ({ props: null }))
 const dataTable = vi.hoisted(() => ({ props: null }))
@@ -215,5 +217,134 @@ describe('Baseline Alignment tab - by-standard filters', () => {
 
     const { container } = renderWithProviders(<>{drawer.children(unknown)}</>)
     expect(container.textContent).not.toContain('Blocks legacy sign-in.')
+  }, 30000)
+
+  it('offers a tenant override for a standard that has no settings', () => {
+    const catalogResult = getResult({
+      data: [{ name: 'EnablePronouns', label: 'Enable pronouns' }],
+    })
+    const alignment = getResult({
+      data: { rows: [{ standardName: 'EnablePronouns' }] },
+    })
+    api.get = (opts) =>
+      opts?.url === '/api/ListBaselineStandards'
+        ? catalogResult
+        : opts?.url === '/api/ListBaselineAlignment'
+          ? alignment
+          : defaultGet(opts)
+    renderWithProviders(<Page />)
+
+    const override = dataTable.props.actions.find(
+      (action) => action.label === 'Create Tenant Override'
+    )
+    const row = { standardName: 'EnablePronouns', sourceTemplate: 'Baseline One' }
+    expect(override.condition(row)).toBe(true)
+    expect(
+      override.condition({ ...row, sourceTemplate: 'Tenant Override' })
+    ).toBe(false)
+  }, 30000)
+
+  const openAddOverride = async () => {
+    const catalogResult = getResult({
+      data: [
+        {
+          name: 'Plain',
+          label: 'Plain',
+          variables: { level: { type: 'textField', label: 'Level' } },
+        },
+        { name: 'ManualTask', label: 'Manual task' },
+        { name: 'Overridden', label: 'Overridden' },
+        { name: 'Extra', label: 'Extra setting' },
+        { name: 'Multi', label: 'Multi instance', multiple: true },
+      ],
+    })
+    const alignment = getResult({
+      data: {
+        rows: [
+          {
+            standardName: 'Plain',
+            standardLabel: 'Plain setting',
+            tenantFilter: 'testdomain.com',
+            status: 'No Data',
+            sourceTemplate: 'Baseline One',
+            inheritance: [
+              {
+                templateName: 'Baseline One',
+                value: { level: 'high' },
+                remediateEnabled: true,
+                alertEnabled: false,
+                effective: true,
+              },
+            ],
+          },
+          { standardName: 'ManualTask#1', standardLabel: 'Call the customer', sourceTemplate: 'Baseline One' },
+          { standardName: 'Overridden', standardLabel: 'Already overridden', sourceTemplate: 'Tenant Override' },
+          { standardName: 'Retired', standardLabel: 'No definition', sourceTemplate: 'Baseline One' },
+        ],
+      },
+    })
+    api.get = (opts) =>
+      opts?.url === '/api/ListBaselineStandards'
+        ? catalogResult
+        : opts?.url === '/api/ListBaselineAlignment'
+          ? alignment
+          : defaultGet(opts)
+    const post = postResult()
+    api.post = post
+    const user = userEvent.setup()
+    renderWithProviders(
+      <LocalizationProvider dateAdapter={AdapterDateFns}>
+        <Page />
+      </LocalizationProvider>
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Add Tenant Override' }))
+    await user.click(await screen.findByRole('combobox', { name: 'Standard' }))
+    return { user, post }
+  }
+
+  it('adds a tenant override for a configured standard picked before any run', async () => {
+    const { user, post } = await openAddOverride()
+    const options = (await screen.findAllByRole('option')).map((option) => option.textContent)
+    expect(options).toEqual(['Plain setting', 'Extra setting (not in an assigned baseline)'])
+
+    await user.click(screen.getByRole('option', { name: 'Plain setting' }))
+    expect(await screen.findByDisplayValue('high')).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: /^Reason/ }), 'Customer exception')
+    await user.click(screen.getByRole('button', { name: /confirm/i }))
+
+    const payload = post.mutate.mock.calls.at(-1)[0]
+    expect(payload.url).toBe('/api/ExecBaselineOverride')
+    expect(payload.data).toEqual({
+      action: 'createOverride',
+      tenantFilter: 'testdomain.com',
+      standard: 'Plain',
+      variables: { level: 'high' },
+      remediateEnabled: true,
+      alertEnabled: false,
+      reason: 'Customer exception',
+    })
+    api.post = postResult()
+  }, 30000)
+
+  it('adds a report-only override for a standard no assigned baseline covers', async () => {
+    const { user, post } = await openAddOverride()
+    await user.click(
+      await screen.findByRole('option', { name: 'Extra setting (not in an assigned baseline)' })
+    )
+    expect(await screen.findByText(/No baseline assigned to this tenant applies/)).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: /^Reason/ }), 'Agreed before rollout')
+    await user.click(screen.getByRole('button', { name: /confirm/i }))
+
+    expect(post.mutate.mock.calls.at(-1)[0].data).toEqual({
+      action: 'createOverride',
+      tenantFilter: 'testdomain.com',
+      standard: 'Extra',
+      variables: {},
+      remediateEnabled: false,
+      alertEnabled: false,
+      reason: 'Agreed before rollout',
+    })
+    api.post = postResult()
   }, 30000)
 })

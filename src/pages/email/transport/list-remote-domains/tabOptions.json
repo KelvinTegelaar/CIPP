@@ -1,0 +1,12 @@
+[
+  {
+    "label": "Remote Domains",
+    "path": "/email/transport/list-remote-domains",
+    "icon": "Language"
+  },
+  {
+    "label": "Templates",
+    "path": "/email/transport/list-remote-domain-templates",
+    "icon": "Description"
+  }
+]

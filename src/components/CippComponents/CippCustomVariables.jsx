@@ -33,7 +33,7 @@ export const VARIABLE_TYPE_FIELD = {
   defaultValue: { label: 'String', value: 'string' },
   options: [
     { label: 'String', value: 'string' },
-    { label: 'Integer', value: 'integer' },
+    { label: 'Number', value: 'integer' },
     { label: 'Boolean', value: 'boolean' },
     { label: 'JSON', value: 'json' },
     { label: 'List', value: 'list' },

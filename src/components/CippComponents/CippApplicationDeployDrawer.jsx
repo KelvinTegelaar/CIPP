@@ -13,9 +13,9 @@ import {
 } from './CippIntunePolicyActions'
 import { CippFormCondition } from './CippFormCondition'
 import { CippApiResults } from './CippApiResults'
-import languageList from '../../data/languageList.json'
 import edgeLanguageList from '../../data/edgeLanguageList.json'
-import { ApiGetCall, ApiPostCall } from '../../api/ApiCall'
+import officeLanguageList from '../../data/officeLanguageList.json'
+import { ApiPostCall } from '../../api/ApiCall'
 
 export const CippApplicationDeployDrawer = ({
   buttonText = 'Add Application',
@@ -84,21 +84,6 @@ export const CippApplicationDeployDrawer = ({
 
   // Package apps carry an uploaded installer, so they are deployed from the application template that holds it.
   const isPackageApp = ['win32PackageApp', 'macOSPackageApp'].includes(applicationType?.value)
-  const appTemplates = ApiGetCall({
-    url: '/api/ListAppTemplates',
-    queryKey: 'ListAppTemplates',
-    waiting: isPackageApp,
-  })
-  const templateAppOptions = (Array.isArray(appTemplates.data) ? appTemplates.data : []).flatMap(
-    (template) =>
-      (template.Apps ?? [])
-        .filter((app) => app.appType === applicationType?.value)
-        .map((app) => ({
-          label: `${app.appName} (${template.displayName})`,
-          value: `${template.GUID}::${app.appName}`,
-        }))
-  )
-
   const ChocosearchResults = ApiPostCall({
     urlFromData: true,
   })
@@ -269,8 +254,21 @@ export const CippApplicationDeployDrawer = ({
                 type="autoComplete"
                 label="Application from a template"
                 name="templateApp"
-                options={templateAppOptions}
-                isFetching={appTemplates.isFetching}
+                api={{
+                  url: '/api/ListAppTemplates',
+                  queryKey: `ListAppTemplates-picker-${applicationType?.value}`,
+                  excludeTenantFilter: true,
+                  showRefresh: true,
+                  dataFilter: (templates) =>
+                    templates.flatMap(({ rawData: template }) =>
+                      (template.Apps ?? [])
+                        .filter((app) => app.appType === applicationType?.value)
+                        .map((app) => ({
+                          label: `${app.appName} (${template.displayName})`,
+                          value: `${template.GUID}::${app.appName}`,
+                        }))
+                    ),
+                }}
                 multiple={false}
                 formControl={formControl}
                 validators={{ required: 'Select an application' }}
@@ -714,7 +712,7 @@ export const CippApplicationDeployDrawer = ({
                 type="autoComplete"
                 label="Languages"
                 name="languages"
-                options={languageList.map(({ language, tag }) => ({
+                options={officeLanguageList.map(({ language, tag }) => ({
                   value: tag,
                   label: `${language} (${tag})`,
                 }))}
@@ -1038,6 +1036,35 @@ export const CippApplicationDeployDrawer = ({
                   />
                 )}
               </Grid>
+            </CippFormCondition>
+            <CippFormCondition
+              formControl={formControl}
+              field="appType.value"
+              compareType="isOneOf"
+              compareValue={['mspApp', 'StoreApp', 'chocolateyApp', 'win32ScriptApp']}
+            >
+              <CippFormCondition
+                formControl={formControl}
+                field="AssignTo"
+                compareType="isOneOf"
+                compareValue={['AllDevices', 'customGroup']}
+              >
+                <CippFormCondition
+                  formControl={formControl}
+                  field="InstallationIntent"
+                  compareType="isNot"
+                  compareValue={true}
+                >
+                  <Grid size={{ xs: 12 }}>
+                    <CippFormComponent
+                      type="switch"
+                      label="Also make available to all users in Company Portal, so they can reinstall it themselves"
+                      name="AlsoAvailable"
+                      formControl={formControl}
+                    />
+                  </Grid>
+                </CippFormCondition>
+              </CippFormCondition>
             </CippFormCondition>
           </CippFormCondition>
         </Grid>

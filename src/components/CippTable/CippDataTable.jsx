@@ -853,6 +853,8 @@ export const CippDataTable = (props) => {
     : undefined
   const savedColumnOrder = pageName ? settings?.columnOrderDefaults?.[pageName] : undefined
   const tenantNames = useTenantNames(getShowTenantNames(settings, pageName))
+  // Per-page choice from the table's Columns menu, else the global preference
+  const absoluteDates = Boolean(settings?.absoluteDatePages?.[pageName] ?? settings?.absoluteDates)
 
   // 'cards' below the md breakpoint (or when forced via settings/prop), 'table' otherwise.
   // simple tables always resolve to 'table'.
@@ -1080,15 +1082,19 @@ export const CippDataTable = (props) => {
       return
     }
 
-    const schemaKey = `${computeSchemaKey(usedData)}|${tenantNames ? 'names' : ''}`
+    const dataKey = computeSchemaKey(usedData)
+    const schemaKey = `${dataKey}|${tenantNames ? 'names' : ''}|${absoluteDates ? 'dates' : ''}`
     // Skip expensive column generation if the schema hasn't changed.
     if (schemaKey === prevSchemaKeyRef.current && usedColumns.length > 0) {
       return
     }
+    // A display toggle rebuilds the cells only; the user's visibility, order and sorting stay.
+    const displayOnly =
+      usedColumns.length > 0 && prevSchemaKeyRef.current.startsWith(`${dataKey}|`)
     prevSchemaKeyRef.current = schemaKey
 
     // Inlined, the column closures would keep this render's scope and, through usedColumns, every earlier one.
-    const apiColumns = /*#__NOINLINE__*/ utilColumnsFromAPI(usedData, tenantNames)
+    const apiColumns = /*#__NOINLINE__*/ utilColumnsFromAPI(usedData, tenantNames, absoluteDates)
 
     // Apply custom filterFn to columns that have filterType === 'equal'
     const enhancedApiColumns = apiColumns.map((col) => {
@@ -1186,6 +1192,10 @@ export const CippDataTable = (props) => {
         }
       }
     }
+    if (displayOnly) {
+      setUsedColumns(finalColumns)
+      return
+    }
     if (configuredSimpleColumns.length === 0 && savedColumnOrder?.length) {
       setColumnOrder(
         orderColumnsBySelection(
@@ -1216,6 +1226,7 @@ export const CippDataTable = (props) => {
     subTables,
     preferredColumnVisibility,
     tenantNames,
+    absoluteDates,
   ])
 
   // Previous-value refs for the guards below: CippDataTable is the single owner of this

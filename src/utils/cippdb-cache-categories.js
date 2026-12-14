@@ -64,6 +64,7 @@ const CACHE_TYPE_COLLECTIONS = {
     "ExoQuarantinePolicy",
     "ExoRemoteDomain",
     "ExoSharingPolicy",
+    "ExoOrganizationRelationship",
     "ExoAdminAuditLogConfig",
     "ExoPresetSecurityPolicy",
     "ExoTenantAllowBlockList",
@@ -107,6 +108,7 @@ const CACHE_TYPE_COLLECTIONS = {
     "AppCredentialChanges",
     "ServicePrincipalRoleChanges",
     "DelegatedGrantChanges",
+    "LicenseChanges",
   ],
   IdentityProtection: [
     "RiskyUsers",

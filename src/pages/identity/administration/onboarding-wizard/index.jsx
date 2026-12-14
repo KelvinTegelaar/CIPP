@@ -4,7 +4,10 @@ import { CippWizardConfirmation } from '../../../../components/CippWizard/CippWi
 import CippWizardPage from '../../../../components/CippWizard/CippWizardPage.jsx'
 import { CippTenantStep } from '../../../../components/CippWizard/CippTenantStep.jsx'
 import { CippWizardOptionsList } from '../../../../components/CippWizard/CippWizardOptionsList'
-import { CippWizardOnboardingAddUser } from '../../../../components/CippWizard/CippWizardOnboardingAddUser'
+import {
+  CippWizardOnboardingAddUser,
+  ONBOARDING_JOB_PROGRESS,
+} from '../../../../components/CippWizard/CippWizardOnboardingAddUser'
 import { CippWizardOnboardingScan } from '../../../../components/CippWizard/CippWizardOnboardingScan'
 import { CippWizardOnboardingReentitle } from '../../../../components/CippWizard/CippWizardOnboardingReentitle'
 import { useSettings } from '../../../../hooks/use-settings'
@@ -15,7 +18,6 @@ import { useRouter } from 'next/router'
 import ScheduledTaskDetails from '../../../../components/CippComponents/ScheduledTaskDetails'
 import { CippScheduledTaskActions } from '../../../../components/CippComponents/CippScheduledTaskActions'
 import { CippSchedulerDrawer } from '../../../../components/CippComponents/CippSchedulerDrawer'
-import { ONBOARDING_PROGRESS_ACTIONS } from '../../../../components/CippComponents/CippJobProgress'
 
 const isExisting = (values) => values?.onboardingType === 'existing'
 const isNew = (values) => values?.onboardingType === 'new'
@@ -86,12 +88,7 @@ const steps = [
     hideStepWhen: isNew,
     componentProps: {
       columns: 3,
-      jobProgress: {
-        idField: 'DeploymentId',
-        title: 'Onboarding Progress',
-        url: (id) => `/api/ListOnboardingProgress?DeploymentId=${id}`,
-        actions: ONBOARDING_PROGRESS_ACTIONS,
-      },
+      jobProgress: ONBOARDING_JOB_PROGRESS,
     },
   },
 ]

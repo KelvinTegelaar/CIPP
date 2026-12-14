@@ -28,28 +28,38 @@ export const variableValuesFromExpected = (standard, expectedValue, tierValue) =
   return values
 }
 
-// Why a switch's value cannot run, or null when it can. A custom variable (%name%) must exist
-// and be typed boolean; null is variable mode with nothing picked.
-export const switchVariableProblem = (value, variableOptions) => {
+// The custom variable type each field type can be bound to. The engine converts the tenant's value at run time.
+const BINDABLE = {
+  switch: { variableType: 'boolean', typeLabel: 'Boolean', needs: 'a switch needs a boolean one' },
+  number: { variableType: 'integer', typeLabel: 'Number', needs: 'a number field needs a number one' },
+}
+
+// Why a bindable field's value cannot run, or null when it can. A custom variable (%name%) must
+// exist and have the field's type. A null switch is variable mode with nothing picked; a null
+// number is just blank, so the engine uses its default.
+export const variableBindingProblem = (value, variableOptions, fieldType = 'switch') => {
   const text = value?.value ?? value
-  if (text === null)
+  if (text === null && fieldType === 'switch')
     return 'no custom variable is picked. Pick one, or switch back to a fixed value'
   if (typeof text !== 'string' || text === '') return null
   const known = variableOptions.find((option) => option.value === text)
   if (!known) return `${text} is not a custom variable`
-  if (known.variableType !== 'boolean')
-    return `${text} is a ${known.variableType} variable, but a switch needs a boolean one`
+  const { variableType, needs } = BINDABLE[fieldType]
+  if (known.variableType !== variableType)
+    return `${text} is a ${known.variableType} variable, but ${needs}`
   return null
 }
 
-// A switch can hold a custom variable (%name%) instead of true/false, so each tenant can resolve
-// it to its own value. The engine turns the tenant's value into a bool at run time.
-const CippBaselineSwitchField = ({
+// A switch or number field can hold a custom variable (%name%) instead of a fixed value, so each
+// tenant can resolve it to its own value.
+const CippBaselineVariableField = ({
   name,
   definition,
   formControl,
   defaultValue,
+  validators,
 }) => {
+  const { variableType, typeLabel } = BINDABLE[definition.type]
   const seedText = defaultValue?.value ?? defaultValue
   const [bound, setBound] = useState(
     typeof seedText === 'string' && seedText.startsWith('%')
@@ -59,13 +69,12 @@ const CippBaselineSwitchField = ({
     isLoading,
     isError,
   } = useCustomVariableOptions({ enabled: bound })
-  const booleanOptions = variableOptions
-    .filter((option) => option.variableType === 'boolean')
+  const typedOptions = variableOptions
+    .filter((option) => option.variableType === variableType)
     .map(({ label, value, description }) => ({ label, value, description }))
   const toggle = () => {
-    formControl.setValue(name, bound ? (definition.default ?? false) : null, {
-      shouldDirty: true,
-    })
+    const fixed = definition.default ?? (definition.type === 'switch' ? false : null)
+    formControl.setValue(name, bound ? fixed : null, { shouldDirty: true })
     setBound(!bound)
   }
   return (
@@ -82,32 +91,33 @@ const CippBaselineSwitchField = ({
                 ? { label: seedText, value: seedText }
                 : undefined
             }
-            options={booleanOptions}
+            options={typedOptions}
             multiple={false}
             creatable={false}
             isFetching={isLoading}
             helperText={
-              !isLoading && booleanOptions.length === 0
-                ? 'No boolean custom variables yet. Add one with the Boolean type under Global Variables or on a tenant.'
-                : 'Only boolean custom variables are listed. Each tenant uses its own value, or the all-tenants one.'
+              !isLoading && typedOptions.length === 0
+                ? `No ${typeLabel.toLowerCase()} custom variables yet. Add one with the ${typeLabel} type under Global Variables or on a tenant.`
+                : `Only ${typeLabel.toLowerCase()} custom variables are listed. Each tenant uses its own value, or the all-tenants one.`
             }
             validators={{
               required: 'Pick a custom variable',
               validate: (value) =>
                 isLoading ||
                 isError ||
-                switchVariableProblem(value, variableOptions) ||
+                variableBindingProblem(value, variableOptions, definition.type) ||
                 true,
             }}
           />
         ) : (
           <CippFormComponent
-            type="switch"
+            type={definition.type}
             name={name}
             label={definition.label}
             helperText={definition.helperText}
             formControl={formControl}
             defaultValue={defaultValue}
+            validators={validators}
           />
         )}
       </Stack>
@@ -245,12 +255,13 @@ export const CippBaselineStandardSettings = ({
       {variableEntries.map(([key, definition]) => {
         const field = (
           <Grid key={key} size={{ xs: 12, md: 6 }}>
-            {definition.type === 'switch' && !definition.locked ? (
-              <CippBaselineSwitchField
+            {BINDABLE[definition.type] && !definition.locked ? (
+              <CippBaselineVariableField
                 name={`${namePrefix}.${key}`}
                 definition={definition}
                 formControl={formControl}
                 defaultValue={resolveSeed(key, definition)}
+                validators={resolveValidators(definition)}
               />
             ) : (
               <CippFormComponent

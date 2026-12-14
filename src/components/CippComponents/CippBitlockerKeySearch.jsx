@@ -15,6 +15,7 @@ import {
 import { ApiGetCall, ApiPostCall } from "../../api/ApiCall";
 import { CippCopyToClipBoard } from "./CippCopyToClipboard";
 import { tenantScope } from "../../utils/tenant-selection";
+import { getCippError } from "../../utils/get-cipp-error";
 
 const getVolumeTypeLabel = (volumeType) => {
   const types = {
@@ -39,11 +40,13 @@ export const CippBitlockerKeySearch = ({
   // State to store retrieved recovery keys by keyId
   const [recoveryKeys, setRecoveryKeys] = useState({});
   const [loadingKeys, setLoadingKeys] = useState({});
+  const [keyErrors, setKeyErrors] = useState({});
 
   const retrieveKeyMutation = ApiPostCall({});
 
   const handleRetrieveKey = async (keyId, deviceId, tenant) => {
     setLoadingKeys((prev) => ({ ...prev, [keyId]: true }));
+    setKeyErrors((prev) => ({ ...prev, [keyId]: null }));
 
     try {
       const response = await retrieveKeyMutation.mutateAsync({
@@ -55,12 +58,27 @@ export const CippBitlockerKeySearch = ({
         },
       });
 
-      // Extract the key from the response
-      if (response?.data?.Results?.copyField) {
-        setRecoveryKeys((prev) => ({ ...prev, [keyId]: response.data.Results.copyField }));
+      // One entry per key on the device: an object for a single key, an array for several
+      const results = response?.data?.Results;
+      const keys = Object.fromEntries(
+        [results]
+          .flat()
+          .filter((key) => key?.keyId && key?.copyField)
+          .map((key) => [key.keyId, key.copyField])
+      );
+      setRecoveryKeys((prev) => ({ ...prev, ...keys }));
+      if (!keys[keyId]) {
+        setKeyErrors((prev) => ({
+          ...prev,
+          [keyId]:
+            typeof results === "string" ? results : "No recovery key was returned for this key ID.",
+        }));
       }
     } catch (error) {
-      console.error("Failed to retrieve key:", error);
+      setKeyErrors((prev) => ({
+        ...prev,
+        [keyId]: getCippError(error) || "Could not retrieve the recovery key.",
+      }));
     } finally {
       setLoadingKeys((prev) => ({ ...prev, [keyId]: false }));
     }
@@ -199,6 +217,11 @@ export const CippBitlockerKeySearch = ({
                           >
                             Retrieve Key
                           </Button>
+                        )}
+                        {!recoveryKeys[result.keyId] && keyErrors[result.keyId] && (
+                          <Typography variant="body2" color="error">
+                            {keyErrors[result.keyId]}
+                          </Typography>
                         )}
                       </Box>
                     </Grid>

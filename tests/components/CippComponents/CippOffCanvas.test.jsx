@@ -5,6 +5,14 @@ import { Button } from '@mui/material'
 import { renderWithTheme } from '../../test-utils'
 import { CippOffCanvas } from '../../../src/components/CippComponents/CippOffCanvas'
 import { resetOverlayHistory } from '../../../src/utils/overlay-history'
+import TimeAgo from 'javascript-time-ago'
+import en from 'javascript-time-ago/locale/en'
+
+try {
+  TimeAgo.addDefaultLocale(en)
+} catch {
+  /* already added */
+}
 
 // jsdom has no width-based matchMedia, so the mobile branch has to be stubbed in. Every
 // query the drawer asks about below md is a max-width one.
@@ -228,4 +236,61 @@ describe('CippOffCanvas', () => {
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
   })
+
+  // Each row's copy button, keyed by its label, to the text it put on the clipboard.
+  const copiedByLabel = async (richFormatting) => {
+    // after setup(): user-event installs its own clipboard stub
+    const user = userEvent.setup()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+    renderWithTheme(
+      <CippOffCanvas
+        visible={true}
+        title="Details"
+        richFormatting={richFormatting}
+        extendedData={{
+          DateTime: '2026-11-30T10:00:00Z',
+          businessPhones: ['+45 1234', '+45 5678'],
+          webUrl: 'https://contoso.sharepoint.com',
+          portal_entra: 'entra.microsoft.com/',
+          displayName: 'Jane',
+        }}
+        extendedInfoFields={[
+          'DateTime',
+          'businessPhones',
+          'webUrl',
+          'portal_entra',
+          'displayName',
+        ]}
+      />
+    )
+    const copied = {}
+    for (const row of within(document.body).getAllByRole('listitem')) {
+      // the row's own copy icon; array values also render per-item copy chips
+      const button = within(row)
+        .queryAllByRole('button', { name: /copy to clipboard/i })
+        .find((el) => el.tagName === 'BUTTON')
+      if (!button) continue
+      writeText.mockClear()
+      await user.click(button)
+      copied[row.querySelector('.MuiTypography-subtitle3').textContent] =
+        writeText.mock.calls[0][0]
+    }
+    return copied
+  }
+
+  it.each([
+    [false, 'entra.microsoft.com/'],
+    [true, 'https://entra.microsoft.com/'],
+  ])(
+    'copies each field as plain text, never a rendered node (richFormatting %s)',
+    async (richFormatting, entra) => {
+      expect(await copiedByLabel(richFormatting)).toEqual({
+        'Date Time': new Date('2026-11-30T10:00:00Z').toLocaleString(),
+        'Business Phones': '+45 1234, +45 5678',
+        'Web Url': 'https://contoso.sharepoint.com',
+        Entra: entra,
+        'Display Name': 'Jane',
+      })
+    }
+  )
 })

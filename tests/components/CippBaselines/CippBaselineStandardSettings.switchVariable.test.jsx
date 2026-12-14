@@ -6,12 +6,13 @@ import { useForm } from 'react-hook-form'
 import { renderWithProviders } from '../../test-utils'
 import {
   CippBaselineStandardSettings,
-  switchVariableProblem,
+  variableBindingProblem,
 } from '../../../src/components/CippBaselines/CippBaselineStandardSettings'
 
 const variableOptions = [
   { label: '%AllowIt%', value: '%AllowIt%', variableType: 'boolean' },
   { label: '%SiteName%', value: '%SiteName%', variableType: 'string' },
+  { label: '%Days%', value: '%Days%', variableType: 'integer' },
 ]
 vi.mock('../../../src/hooks/use-custom-variables', () => ({
   useCustomVariableOptions: () => ({
@@ -43,7 +44,7 @@ const Harness = ({ initialValues, valuesRef }) => {
   )
 }
 
-describe('switchVariableProblem', () => {
+describe('variableBindingProblem', () => {
   it.each([
     [true, null],
     ['', null],
@@ -59,7 +60,71 @@ describe('switchVariableProblem', () => {
     ],
     ['%Gone%', '%Gone% is not a custom variable'],
   ])('%j -> %j', (value, expected) => {
-    expect(switchVariableProblem(value, variableOptions)).toBe(expected)
+    expect(variableBindingProblem(value, variableOptions)).toBe(expected)
+  })
+
+  it.each([
+    [90, null],
+    [null, null],
+    ['%Days%', null],
+    [
+      '%AllowIt%',
+      '%AllowIt% is a boolean variable, but a number field needs a number one',
+    ],
+  ])('number field: %j -> %j', (value, expected) => {
+    expect(variableBindingProblem(value, variableOptions, 'number')).toBe(
+      expected
+    )
+  })
+})
+
+describe('CippBaselineStandardSettings number bound to a custom variable', () => {
+  const numberStandard = {
+    name: 'Probe',
+    variables: { days: { type: 'number', label: 'Days', default: 30 } },
+  }
+  const NumberHarness = ({ initialValues, valuesRef }) => {
+    const formControl = useForm({ mode: 'onChange' })
+    React.useEffect(() => {
+      valuesRef.current = () => formControl.getValues('settings.Probe.days')
+    })
+    return (
+      <CippBaselineStandardSettings
+        standard={numberStandard}
+        formControl={formControl}
+        namePrefix="settings.Probe"
+        initialValues={initialValues}
+      />
+    )
+  }
+
+  it('offers only integer variables, and swaps back to a fixed number', async () => {
+    const user = userEvent.setup()
+    const valuesRef = {}
+    renderWithProviders(
+      <NumberHarness initialValues={{ days: 60 }} valuesRef={valuesRef} />
+    )
+    expect(screen.getByRole('spinbutton', { name: 'Days' })).toHaveValue(60)
+
+    await user.click(
+      screen.getByRole('button', { name: 'Use a custom variable' })
+    )
+    await user.click(screen.getByRole('combobox', { name: 'Days' }))
+    expect(screen.queryByRole('option', { name: /%AllowIt%/ })).toBeNull()
+    await user.click(await screen.findByRole('option', { name: /%Days%/ }))
+    expect(valuesRef.current()?.value).toBe('%Days%')
+
+    await user.click(screen.getByRole('button', { name: 'Use a fixed value' }))
+    expect(valuesRef.current()).toBe(30)
+    expect(screen.getByRole('spinbutton', { name: 'Days' })).toHaveValue(30)
+  })
+
+  it('opens a saved variable in variable mode', () => {
+    renderWithProviders(
+      <NumberHarness initialValues={{ days: '%Days%' }} valuesRef={{}} />
+    )
+    expect(screen.getByRole('combobox', { name: 'Days' })).toHaveValue('%Days%')
+    expect(screen.queryByRole('spinbutton')).toBeNull()
   })
 })
 

@@ -154,7 +154,6 @@ describe('filterMenuItems', () => {
       )
       expect(exchangePages).toEqual([
         'Email & Exchange > Administration > Contacts',
-        'Email & Exchange > Administration > Contact Templates',
       ])
       // The sign-in permission alone opens nothing under Tools or CIPP (issue #652).
       const otherPages = pagePaths(result).filter(

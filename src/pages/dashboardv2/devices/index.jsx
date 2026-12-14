@@ -19,10 +19,7 @@ const Page = () => {
   const router = useRouter()
   const isAllTenants = !currentTenant || isMultiTenant(currentTenant)
   // Only use default if router is ready and reportId is still not present
-  const defaultReportId =
-    settings.UserSpecificSettings?.defaultTestSuite?.value ||
-    settings.defaultTestSuite?.value ||
-    'ztna'
+  const defaultReportId = settings.defaultTestSuite?.value || 'ztna'
   const selectedReport =
     router.isReady && !router.query.reportId
       ? defaultReportId

@@ -1,5 +1,5 @@
 import React from 'react'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../test-utils'
 import { CippMessageViewer } from '../../../src/components/CippComponents/CippMessageViewer'
 import {
@@ -56,6 +56,225 @@ describe('CippMessageViewer attachments', () => {
     expect(button).not.toBeNull()
     expect(getComputedStyle(button.parentElement).flexWrap).toBe('wrap')
     expect(screen.getByText('image001.png').closest('button')).toBeInTheDocument()
+  })
+})
+
+const base64 = (text) => btoa(text)
+const messageWith = (attachmentHeaders, content) =>
+  [
+    'From: Sender <sender@contoso.example>',
+    'To: User <user@fabrikam.example>',
+    'Subject: Statement',
+    'Date: Thu, 10 Sep 2026 10:00:00 +0000',
+    'MIME-Version: 1.0',
+    'Content-Type: multipart/mixed; boundary="b1"',
+    '',
+    '--b1',
+    'Content-Type: text/plain; charset="utf-8"',
+    '',
+    'See attached.',
+    '--b1',
+    ...attachmentHeaders,
+    'Content-Transfer-Encoding: base64',
+    '',
+    base64(content),
+    '--b1--',
+    '',
+  ].join('\r\n')
+
+const pageSource = '<html><body><h1>Attached page</h1></body></html>'
+const forwarded = [
+  'From: Other <other@contoso.example>',
+  'Subject: Forwarded statement',
+  '',
+  'Inner text.',
+  '',
+].join('\r\n')
+
+describe('CippMessageViewer attachment actions', () => {
+  let open
+  let anchorClick
+
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => 'blob:attachment')
+    URL.revokeObjectURL = vi.fn()
+    open = vi.spyOn(window, 'open').mockReturnValue({ location: {} })
+    anchorClick = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const openMenu = async (name) => {
+    fireEvent.click((await screen.findByText(name)).closest('button'))
+    return within(await screen.findByRole('menu'))
+  }
+
+  it.each([
+    ['application/xhtml+xml; name="context.xhtml"', 'context.xhtml'],
+    ['image/svg+xml; name="logo.svg"', 'logo.svg'],
+    ['application/xml; name="text.xml"', 'text.xml'],
+    ['application/octet-stream; name="statement.pdf"', 'statement.pdf'],
+  ])('offers only Download for %s', async (contentType, name) => {
+    renderWithProviders(
+      <CippMessageViewer
+        emailSource={messageWith([`Content-Type: ${contentType}`], pageSource)}
+      />
+    )
+
+    const menu = await openMenu(name)
+    expect(menu.queryByText('View')).toBeNull()
+
+    fireEvent.click(menu.getByText('Download'))
+    expect(anchorClick).toHaveBeenCalledTimes(1)
+    expect(anchorClick.mock.contexts[0].download).toBe(name)
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Text/HTML; name="pdf.html"', 'pdf.html'],
+    ['text/xml; name="feed.xml"', 'feed.xml'],
+  ])('shows %s as its source text', async (contentType, name) => {
+    renderWithProviders(
+      <CippMessageViewer
+        emailSource={messageWith([`Content-Type: ${contentType}`], pageSource)}
+      />
+    )
+
+    fireEvent.click((await openMenu(name)).getByText('View'))
+    expect(open).not.toHaveBeenCalled()
+
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText(/Attached page/)).toBeInTheDocument()
+    expect(dialog.querySelector('h1, iframe, object, embed')).toBeNull()
+  })
+
+  it('previews an image inside the dialog', async () => {
+    renderWithProviders(
+      <CippMessageViewer
+        emailSource={messageWith(
+          ['Content-Type: Image/PNG; name="chart.png"'],
+          'png'
+        )}
+      />
+    )
+
+    fireEvent.click((await openMenu('chart.png')).getByText('View'))
+
+    const image = within(await screen.findByRole('dialog')).getByRole('img')
+    expect(image).toHaveAttribute('src', 'blob:attachment')
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it('previews a PDF inside the dialog', async () => {
+    renderWithProviders(
+      <CippMessageViewer
+        emailSource={messageWith(
+          ['Content-Type: Application/PDF; name="statement.pdf"'],
+          '%PDF-1.4'
+        )}
+      />
+    )
+
+    fireEvent.click((await openMenu('statement.pdf')).getByText('View'))
+    expect(open).not.toHaveBeenCalled()
+
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.querySelector('object')).toHaveAttribute(
+      'data',
+      'blob:attachment'
+    )
+    expect(URL.createObjectURL.mock.calls.map(([blob]) => blob.type)).toContain(
+      'application/pdf'
+    )
+  })
+
+  it('opens an attached message in a nested viewer', async () => {
+    renderWithProviders(
+      <CippMessageViewer
+        emailSource={messageWith(
+          [
+            'Content-Type: Message/RFC822; name="forwarded.eml"',
+            'Content-Disposition: attachment; filename="forwarded.eml"',
+          ],
+          forwarded
+        )}
+      />
+    )
+
+    fireEvent.click((await openMenu('forwarded.eml')).getByText('View'))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(
+      await within(dialog).findByText('Forwarded statement')
+    ).toBeInTheDocument()
+    expect(open).not.toHaveBeenCalled()
+  })
+})
+
+const htmlMessage = (body, parts = []) =>
+  [
+    'From: Sender <sender@contoso.example>',
+    'To: User <user@fabrikam.example>',
+    'Subject: Statement',
+    'Date: Thu, 10 Sep 2026 10:00:00 +0000',
+    'MIME-Version: 1.0',
+    'Content-Type: multipart/related; boundary="b1"',
+    '',
+    '--b1',
+    'Content-Type: text/html; charset="utf-8"',
+    '',
+    body,
+    ...parts,
+    '--b1--',
+    '',
+  ].join('\r\n')
+
+describe('CippMessageViewer message body', () => {
+  it('renders the text of a message without its style sheet and form fields', async () => {
+    renderWithProviders(
+      <CippMessageViewer
+        emailSource={htmlMessage(
+          '<p>Quarterly statement</p><style>p{color:red}</style>' +
+            '<div style="color: blue"><form action="https://contoso.example/">' +
+            '<input name="user"><select><option>One</option></select>' +
+            '<textarea>Notes</textarea><button type="submit">Send</button>' +
+            '</form></div>'
+        )}
+      />
+    )
+
+    const body = (await screen.findByText('Quarterly statement')).parentElement
+    expect(
+      body.querySelector('style, form, input, select, textarea, button')
+    ).toBeNull()
+    expect(body.querySelector('div').style.color).toBe('blue')
+    expect(within(body).getByText(/Send/)).toBeInTheDocument()
+  })
+
+  it('shows an inline image whose Content-ID has no angle brackets', async () => {
+    renderWithProviders(
+      <CippMessageViewer
+        emailSource={htmlMessage('<p>Logo below</p><img src="cid:img1@x">', [
+          '--b1',
+          'Content-Type: image/png; name="logo.png"',
+          'Content-ID: img1@x',
+          'Content-Disposition: inline',
+          'Content-Transfer-Encoding: base64',
+          '',
+          'iVBORw0KGgo=',
+        ])}
+      />
+    )
+
+    const body = (await screen.findByText('Logo below')).parentElement
+    expect(body.querySelector('img')).toHaveAttribute(
+      'src',
+      'data:image/png;base64,iVBORw0KGgo='
+    )
   })
 })
 

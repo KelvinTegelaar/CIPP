@@ -34,6 +34,7 @@ const Page = () => {
       'replyUrls',
       'passwordCredentials',
       'keyCredentials',
+      'isHardDeleteProtectionEnabled',
     ],
     actions: actions,
     children: (row) => {

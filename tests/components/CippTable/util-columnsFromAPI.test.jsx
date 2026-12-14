@@ -67,6 +67,18 @@ describe('utilColumnsFromAPI', () => {
     expect(size('RequestedAt')).toBeLessThan(250)
   })
 
+  it('renders exact dates in date cells when asked, keeping the Never label', () => {
+    const data = [{ createdDateTime: '2026-10-08T01:02:03Z' }, { createdDateTime: 0 }]
+    const cell = (absoluteDates, row) =>
+      utilColumnsFromAPI(data, null, absoluteDates)
+        .find((column) => column.id === 'createdDateTime')
+        .Cell({ row: { original: row } })
+
+    expect(cell(true, data[0])).toBe(new Date('2026-10-08T01:02:03Z').toLocaleString())
+    expect(cell(false, data[0])).not.toBe(cell(true, data[0]))
+    expect(cell(true, data[1])).toEqual(cell(false, data[1]))
+  })
+
   it('generates columns for nested object properties', () => {
     const data = [
       { info: { city: 'Seattle', state: 'WA' }, name: 'Test' },

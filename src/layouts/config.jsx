@@ -139,6 +139,16 @@ export const nativeMenuItems = [
             path: '/identity/reports/group-usage',
             permissions: ['Identity.Group.*'],
           },
+          {
+            title: 'Privileged Access Report',
+            path: '/identity/reports/privileged-access',
+            permissions: ['Identity.Role.*'],
+          },
+          {
+            title: 'Privilege Escalation Paths',
+            path: '/identity/reports/privilege-escalation-paths',
+            permissions: ['Identity.Role.*'],
+          },
         ],
       },
     ],
@@ -231,6 +241,11 @@ export const nativeMenuItems = [
             permissions: ["Tenant.Administration.*"],
           },
         ],
+      },
+      {
+        title: 'Integrated Apps',
+        path: '/tenant/administration/integrated-apps',
+        permissions: ['Tenant.IntegratedApps.*'],
       },
       {
         title: 'GDAP Management',
@@ -505,6 +520,11 @@ export const nativeMenuItems = [
             permissions: ['Security.SensitivityLabel.*'],
           },
           {
+            title: 'Sensitivity Label Policies',
+            path: '/security/compliance/label-policies',
+            permissions: ['Security.SensitivityLabel.*'],
+          },
+          {
             title: 'Sensitivity Label Templates',
             path: '/security/compliance/labels-templates',
             permissions: ['Security.SensitivityLabel.*'],
@@ -605,9 +625,15 @@ export const nativeMenuItems = [
             permissions: ['Endpoint.Application.*'],
           },
           {
+            title: 'App Install Failures',
+            path: '/endpoint/applications/install-failures',
+            permissions: ['Endpoint.Application.*'],
+          },
+          {
             title: 'Application Queue',
             path: '/endpoint/applications/queue',
             permissions: ['Endpoint.Application.*'],
+            scope: 'global',
           },
           {
             title: 'Application Templates',
@@ -687,12 +713,6 @@ export const nativeMenuItems = [
             title: 'Compliance Policies',
             path: '/endpoint/MEM/list-compliance-policies',
             docsPath: 'endpoint/mem/list-compliance-policies',
-            permissions: ['Endpoint.MEM.*'],
-          },
-          {
-            title: 'Setting Search',
-            path: '/endpoint/MEM/setting-search',
-            docsPath: 'endpoint/mem/setting-search',
             permissions: ['Endpoint.MEM.*'],
           },
           {
@@ -822,6 +842,7 @@ export const nativeMenuItems = [
         title: 'SharePoint Templates',
         path: '/teams-share/sharepoint-templates',
         permissions: ['Sharepoint.Admin.*'],
+        scope: 'global',
       },
       {
         title: 'Deleted Sites',
@@ -934,12 +955,6 @@ export const nativeMenuItems = [
             permissions: ['Exchange.Contact.*'],
           },
           {
-            title: 'Contact Templates',
-            path: '/email/administration/contacts-template',
-            permissions: ['Exchange.Contact.*'],
-            scope: 'global',
-          },
-          {
             title: 'Quarantine',
             path: '/email/administration/quarantine',
             permissions: ['Exchange.SpamFilter.*'],
@@ -974,7 +989,11 @@ export const nativeMenuItems = [
       },
       {
         title: 'Transport',
-        permissions: ['Exchange.TransportRule.*', 'Exchange.Connector.*'],
+        permissions: [
+          'Exchange.TransportRule.*',
+          'Exchange.Connector.*',
+          'Exchange.RemoteDomain.*',
+        ],
         items: [
           {
             title: 'Transport Rules',
@@ -982,21 +1001,14 @@ export const nativeMenuItems = [
             permissions: ['Exchange.TransportRule.*'],
           },
           {
-            title: 'Transport Templates',
-            path: '/email/transport/list-templates',
-            permissions: ['Exchange.TransportRule.*'],
-            scope: 'global',
-          },
-          {
             title: 'Connectors',
             path: '/email/transport/list-connectors',
             permissions: ['Exchange.Connector.*'],
           },
           {
-            title: 'Connector Templates',
-            path: '/email/transport/list-connector-templates',
-            permissions: ['Exchange.Connector.*'],
-            scope: 'global',
+            title: 'Remote Domains',
+            path: '/email/transport/list-remote-domains',
+            permissions: ['Exchange.RemoteDomain.*'],
           },
         ],
       },
@@ -1249,6 +1261,18 @@ export const nativeMenuItems = [
             docsPath: 'tools/intune-tools/compare-policies',
             permissions: ['Endpoint.MEM.*'],
             scope: 'global',
+          },
+          {
+            title: 'Policy Conflict Check',
+            path: '/endpoint/MEM/conflict-check',
+            docsPath: 'tools/intune-tools/conflict-check',
+            permissions: ['Endpoint.MEM.*'],
+          },
+          {
+            title: 'Setting Search',
+            path: '/endpoint/MEM/setting-search',
+            docsPath: 'tools/intune-tools/setting-search',
+            permissions: ['Endpoint.MEM.*'],
           },
         ],
       },

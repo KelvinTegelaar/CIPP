@@ -1,5 +1,5 @@
 import { Box, Button, ListItem, ListItemText, Typography } from "@mui/material";
-import { useState } from "react";
+import { isValidElement, useState } from "react";
 import { CippCopyToClipBoard } from "./CippComponents/CippCopyToClipboard";
 
 export const PropertyListItem = (props) => {
@@ -11,6 +11,7 @@ export const PropertyListItem = (props) => {
     value = "",
     type,
     copyItems,
+    copyValue,
     sx = {
       px: 3,
       py: 1.5,
@@ -18,6 +19,13 @@ export const PropertyListItem = (props) => {
     ...other
   } = props;
   const [showPassword, setShowPassword] = useState(false);
+  // a rendered node would reach the clipboard as "[object Object]"; plain data is copied as text
+  const copyText = copyValue ?? value;
+  const canCopy =
+    copyText !== null &&
+    copyText !== undefined &&
+    !isValidElement(copyText) &&
+    !(Array.isArray(copyText) && copyText.some(isValidElement));
   return (
     <ListItem component={component} disableGutters sx={sx} {...other}>
       <ListItemText
@@ -49,7 +57,12 @@ export const PropertyListItem = (props) => {
                     )}
                   </>
                 )}
-                {copyItems && <CippCopyToClipBoard text={value} type="button" />}
+                {copyItems && canCopy && (
+                  <CippCopyToClipBoard
+                    text={typeof copyText === "object" ? JSON.stringify(copyText) : String(copyText)}
+                    type="button"
+                  />
+                )}
               </Typography>
             )}
           </Box>

@@ -24,7 +24,7 @@ const Harness = ({ VariableType, Value = '' }) => {
 }
 
 // The Edit action with the fields CippCustomVariables declares, seeded by CippApiDialog itself.
-const EditDialog = ({ row }) => (
+const EditDialog = ({ row, fields = [VALUE_FIELD, VARIABLE_TYPE_FIELD] }) => (
   <CippApiDialog
     createDialog={{ open: true, handleClose: vi.fn() }}
     title="Edit"
@@ -35,7 +35,7 @@ const EditDialog = ({ row }) => (
       data: { Action: '!AddEdit' },
       setDefaultValues: true,
     }}
-    fields={[VALUE_FIELD, VARIABLE_TYPE_FIELD]}
+    fields={fields}
   />
 )
 
@@ -130,6 +130,32 @@ describe('CippVariableValueField', () => {
       expect(!!screen.queryByText('join switch')).toBe(shown)
       unmount()
     }
+  })
+})
+
+describe('JOIN_INHERITED_FIELD in the Edit dialog', () => {
+  const fields = [VALUE_FIELD, VARIABLE_TYPE_FIELD, JOIN_INHERITED_FIELD]
+  const join = () => screen.queryByText(JOIN_INHERITED_FIELD.label)
+
+  it('shows the switch when editing a saved list', async () => {
+    renderWithProviders(
+      <EditDialog
+        fields={fields}
+        row={{ RowKey: 'sites', Value: '["A"]', VariableType: 'list' }}
+      />
+    )
+    await waitFor(() => expect(join()).toBeInTheDocument())
+  })
+
+  it('keeps the switch hidden when editing a saved string', async () => {
+    renderWithProviders(
+      <EditDialog
+        fields={fields}
+        row={{ RowKey: 'name', Value: 'A', VariableType: 'string' }}
+      />
+    )
+    await waitFor(() => expect(valueBox()).toHaveValue('A'))
+    expect(join()).not.toBeInTheDocument()
   })
 })
 

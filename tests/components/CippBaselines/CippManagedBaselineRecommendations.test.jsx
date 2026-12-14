@@ -129,6 +129,62 @@ describe('Managed baseline recommendations', () => {
     expect(screen.queryByText(/already match on this tenant/)).toBeNull()
   })
 
+  it('words a difference for people: a readable name, Yes and No, now next to recommended', () => {
+    listResult = getResult({
+      data: {
+        Results: [
+          {
+            rowKey: 'rec-Agents',
+            recommendation: 'Stop users creating agent blueprints',
+            status: 'Recommended',
+            differsOn: ['allowedToCreateAgentIdentityBlueprints'],
+            differences: [
+              {
+                Property: 'allowedToCreateAgentIdentityBlueprints',
+                ExpectedValue: false,
+                ReceivedValue: true,
+              },
+              {
+                Property: 'blockedSenders',
+                ExpectedValue: [],
+                ReceivedValue: null,
+              },
+              {
+                Property: 'DefaultSharingLinkType',
+                Label: 'Default sharing link',
+                ExpectedValue: 1,
+                ReceivedValue: 3,
+                ExpectedText: 'Only the people the user specifies',
+                ReceivedText: 'Anyone with the link',
+              },
+            ],
+          },
+        ],
+        Metadata: { scan: { status: 'Finished', total: 1 } },
+      },
+    })
+    renderWithProviders(<CippManagedBaselineRecommendations />)
+
+    expect(
+      screen.getByText('Allowed To Create Agent Identity Blueprints')
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('allowedToCreateAgentIdentityBlueprints')
+    ).toBeNull()
+    expect(screen.getAllByText('Now')).toHaveLength(3)
+    expect(screen.getAllByText('We recommend')).toHaveLength(3)
+    expect(screen.getByText('Default sharing link')).toBeInTheDocument()
+    expect(screen.getByText('Anyone with the link')).toBeInTheDocument()
+    expect(
+      screen.getByText('Only the people the user specifies')
+    ).toBeInTheDocument()
+    expect(screen.getByText('Yes')).toBeInTheDocument()
+    expect(screen.getByText('No')).toBeInTheDocument()
+    expect(screen.getByText('Not set')).toBeInTheDocument()
+    expect(screen.getByText('None')).toBeInTheDocument()
+    expect(screen.queryByText(/true|false/)).toBeNull()
+  })
+
   it('shows the findings of the tenant selected at the top of the page', async () => {
     const user = userEvent.setup()
     renderWithProviders(<CippManagedBaselineRecommendations />)

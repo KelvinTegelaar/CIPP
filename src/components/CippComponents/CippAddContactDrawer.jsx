@@ -43,7 +43,7 @@ export const CippAddContactDrawer = ({
 
   const addContact = ApiPostCall({
     urlFromData: true,
-    relatedQueryKeys: [`Contacts - ${tenantDomain}`],
+    relatedQueryKeys: ["Contacts*"],
   });
 
   // Reset form fields on successful creation
@@ -101,7 +101,7 @@ export const CippAddContactDrawer = ({
     addContact.mutate({
       url: "/api/AddContact",
       data: shippedValues,
-      relatedQueryKeys: [`Contacts - ${tenantDomain}`],
+      relatedQueryKeys: ["Contacts*"],
     });
   };
 

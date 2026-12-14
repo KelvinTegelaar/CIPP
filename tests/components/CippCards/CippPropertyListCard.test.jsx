@@ -145,4 +145,24 @@ describe('CippPropertyListCard', () => {
       'true'
     )
   })
+
+  it('copies plain data as text and offers no copy button for a rendered node', async () => {
+    // after setup(): user-event installs its own clipboard stub
+    const user = userEvent.setup()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+    renderWithProviders(
+      <CippPropertyListCard
+        copyItems
+        propertyItems={[
+          { label: 'Node', value: <span>rendered</span> },
+          { label: 'Object', value: 'Shown', copyValue: { a: 1 } },
+          { label: 'Flag', value: false },
+        ]}
+      />
+    )
+    const copyButtons = screen.getAllByRole('button', { name: /copy to clipboard/i })
+    expect(copyButtons).toHaveLength(2)
+    for (const button of copyButtons) await user.click(button)
+    expect(writeText.mock.calls).toEqual([['{"a":1}'], ['false']])
+  })
 })

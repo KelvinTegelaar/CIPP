@@ -8,11 +8,13 @@ import { ApiGetCall, ApiGetCallWithPagination, ApiPostCall } from "../../api/Api
 import { CippDataTable } from "../CippTable/CippDataTable";
 import { CippApiResults } from "../CippComponents/CippApiResults";
 import { CippApiDialog } from "../CippComponents/CippApiDialog";
+import { CippFormComponent } from "../CippComponents/CippFormComponent";
 import { CippPropertyListCard } from "../CippCards/CippPropertyListCard";
 import { CippCopyToClipBoard } from "../CippComponents/CippCopyToClipboard";
 import { Box } from "@mui/system";
 import { getCippError } from "../../utils/get-cipp-error";
 import { McpFeatureDisabledAlert } from "./CippMcpManagement";
+import { usePermissions } from "../../hooks/use-permissions";
 
 // IP entries that impose no real restriction; a role with only these (or none) is unrestricted,
 // matching the backend collapsing an empty list to "Any".
@@ -66,6 +68,25 @@ const McpRoleIpWarning = ({ formControl }) => {
       )}{" "}
       Consider setting the IP range to <strong>Any</strong> and using a role with no IP restriction.
     </Alert>
+  );
+};
+
+export const McpAccessSwitch = ({ formControl, row }) => {
+  const { checkPermissions, isAuthenticated } = usePermissions();
+  const locked = !checkPermissions(["CIPP.AppSettings.ReadWrite"]) && !row?.MCPAllowed;
+  return (
+    <CippFormComponent
+      type="switch"
+      name="MCPAllowed"
+      label="MCP Access Allowed"
+      formControl={formControl}
+      disabled={locked}
+      helperText={
+        isAuthenticated && locked
+          ? "Needs a role with the application settings permission for all tenants (admin and superadmin have it)."
+          : undefined
+      }
+    />
   );
 };
 
@@ -295,7 +316,7 @@ const CippApiClientManagement = () => {
         {
           type: "switch",
           name: "MCPAllowed",
-          label: "MCP Access Allowed",
+          component: McpAccessSwitch,
         },
         {
           type: "alert",
@@ -595,7 +616,7 @@ const CippApiClientManagement = () => {
           {
             type: "switch",
             name: "MCPAllowed",
-            label: "MCP Access Allowed",
+            component: McpAccessSwitch,
           },
           {
             type: "alert",
@@ -684,7 +705,7 @@ const CippApiClientManagement = () => {
           {
             type: "switch",
             name: "MCPAllowed",
-            label: "MCP Access Allowed",
+            component: McpAccessSwitch,
           },
           {
             type: "alert",

@@ -89,4 +89,23 @@ describe('CippAddEditUser - manager and sponsor from a user template', () => {
       '%salessponsor%'
     )
   })
+
+  it('turns on Create password manually when the template asks for it', async () => {
+    renderWithProviders(<Harness />)
+    await waitFor(() => expect(formApi).not.toBeNull())
+
+    await act(() => {
+      formApi.setValue('userTemplate', {
+        label: 'Manual',
+        value: 'template-b',
+        addedFields: {
+          GUID: 'template-b',
+          templateName: 'Manual',
+          Autopassword: true,
+        },
+      })
+    })
+
+    await waitFor(() => expect(formApi.getValues('Autopassword')).toBe(true))
+  })
 })

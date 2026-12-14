@@ -1,13 +1,10 @@
 import {
   Alert,
   Avatar,
-  Box,
   Button,
   Card,
   CardContent,
-  Chip,
   Container,
-  Divider,
   Skeleton,
   Stack,
   SvgIcon,
@@ -15,28 +12,24 @@ import {
 } from '@mui/material'
 import { Grid } from '@mui/system'
 import Link from 'next/link'
-import { useState } from 'react'
 import { useRouter } from 'next/router'
 import { Layout as DashboardLayout } from '../../../../layouts/index'
 import { TabbedLayout } from '../../../../layouts/TabbedLayout'
 import tabOptions from '../tabOptions.json'
 import { ApiGetCall } from '../../../../api/ApiCall'
 import { CippHead } from '../../../../components/CippComponents/CippHead'
-import { CippCodeBlock } from '../../../../components/CippComponents/CippCodeBlock'
 import { CippDataTable } from '../../../../components/CippTable/CippDataTable'
 import { CippManagedBaselinesUpgrade } from '../../../../components/CippBaselines/CippManagedBaselinesUpgrade'
 import { CippManagedBaselineRequestDrawer } from '../../../../components/CippBaselines/CippManagedBaselineRequestDrawer'
 import { CippManagedBaselineGuideTabs } from '../../../../components/CippBaselines/CippManagedBaselineGuide'
+import { CippManagedBaselineDetails } from '../../../../components/CippBaselines/CippManagedBaselineDetails'
+import { CippManagedBaselineRequestDetails } from '../../../../components/CippBaselines/CippManagedBaselineRequestDetails'
 import { CippManagedBaselineRecommendations } from '../../../../components/CippBaselines/CippManagedBaselineRecommendations'
 import { CippIcons } from '../../../../utils/icon-registry'
 import { getCippError } from '../../../../utils/get-cipp-error'
-import { parseCippDate } from '../../../../utils/parse-cipp-date'
 
 // The API serializes single-element arrays as a bare object; lists need real arrays.
 const asArray = (value) => (Array.isArray(value) ? value : value ? [value] : [])
-
-const formatDate = (value) =>
-  value ? parseCippDate(value).toLocaleString() : 'N/A'
 
 const integrationPage =
   '/cipp/integrations/configure?id=CyberDrainManagedBaselines'
@@ -63,175 +56,6 @@ const viewOptions = [
     icon: <CippIcons.ManageSearch />,
   },
 ]
-
-const DetailRows = ({ items }) => (
-  <Stack
-    spacing={0}
-    divider={<Divider />}
-    sx={{ borderBottom: '1px solid', borderColor: 'divider' }}
-  >
-    {items.map(({ label, value }) => (
-      <Box
-        key={label}
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          px: 2,
-          py: 1,
-        }}
-      >
-        <Typography
-          variant="body2"
-          sx={{ color: 'text.secondary', minWidth: 90 }}
-        >
-          {label}
-        </Typography>
-        <Typography variant="body2" sx={{ textAlign: 'right' }}>
-          {value ?? 'N/A'}
-        </Typography>
-      </Box>
-    ))}
-  </Stack>
-)
-
-const SectionTitle = ({ children }) => (
-  <Typography
-    variant="caption"
-    sx={{
-      fontWeight: 600,
-      color: 'text.secondary',
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-    }}
-  >
-    {children}
-  </Typography>
-)
-
-const TextSection = ({ title, text, color }) =>
-  text ? (
-    <>
-      <SectionTitle>{title}</SectionTitle>
-      <Typography
-        variant="body2"
-        sx={{ whiteSpace: 'pre-wrap', color: color ?? 'text.primary' }}
-      >
-        {text}
-      </Typography>
-    </>
-  ) : null
-
-// The table renders this with an empty row until one is selected.
-const TemplateDetails = ({ row }) => (
-  <Stack spacing={0}>
-    <DetailRows
-      items={[
-        { label: 'Baseline', value: row.name },
-        { label: 'Description', value: row.description },
-        { label: 'Standards', value: row.standardsCount },
-        { label: 'CyberDrain Version', value: row.version },
-        ...(row.imported
-          ? [{ label: 'Your Version', value: row.importedVersion }]
-          : []),
-        {
-          label: 'Last Updated',
-          value: formatDate(row.updatedAt),
-        },
-      ]}
-    />
-    <Stack spacing={1.5} sx={{ p: 2 }}>
-      <SectionTitle>Stages</SectionTitle>
-      {asArray(row.stages).map((stage, index) => (
-        <Box
-          key={`${stage.name}-${index}`}
-          sx={{
-            p: 1.5,
-            borderRadius: '12px',
-            border: '1px solid',
-            borderColor: 'divider',
-            bgcolor: 'background.paper',
-          }}
-        >
-          <Chip
-            variant="outlined"
-            size="small"
-            color="info"
-            label={`Stage ${index + 1}: ${stage.name}`}
-          />
-          <Typography
-            variant="caption"
-            sx={{ color: 'text.secondary', display: 'block', mt: 1 }}
-          >
-            {asArray(stage.standards).join(', ')}
-          </Typography>
-        </Box>
-      ))}
-    </Stack>
-  </Stack>
-)
-
-// Shows what was typed, where the request stands, and exactly what was sent to CyberDrain.
-const RequestDetails = ({ row }) => {
-  const sent = ApiGetCall({
-    url: '/api/ListManagedBaselineRequests',
-    data: { requestId: row.requestId },
-    queryKey: `ManagedBaselineRequest-${row.requestId}`,
-    waiting: !!row.requestId,
-  })
-  const collecting = asArray(row.status).includes('Waiting on data collection')
-
-  return (
-    <Stack spacing={0}>
-      <DetailRows
-        items={[
-          { label: 'Snapshot Tenant', value: row.tenantFilter },
-          { label: 'Status', value: asArray(row.status).join(', ') },
-          ...(collecting
-            ? [
-                {
-                  label: 'Standards Compared',
-                  value: `${row.collected ?? 0} of ${row.total ?? 0}`,
-                },
-              ]
-            : []),
-          { label: 'Industry', value: row.industry },
-          { label: 'Typical Client Size', value: row.clientSize },
-          {
-            label: 'Frameworks',
-            value: asArray(row.frameworks).join(', ') || 'N/A',
-          },
-          { label: 'Requested', value: formatDate(row.requestedDateTime) },
-          { label: 'Requested By', value: row.requestedBy },
-          { label: 'Sent to CyberDrain', value: formatDate(row.sentDateTime) },
-          {
-            label: 'Last Checked',
-            value: formatDate(row.lastCheckedDateTime),
-          },
-          { label: 'Baseline', value: row.baselineName },
-        ]}
-      />
-      <Stack spacing={1.5} sx={{ p: 2 }}>
-        <TextSection title="Error" text={row.error} color="error.main" />
-        <TextSection title="Notes from CyberDrain" text={row.engineerNotes} />
-        <TextSection title="What You Expect" text={row.wants} />
-        <TextSection title="Exceptions That Must Exist" text={row.exceptions} />
-        <TextSection title="Comments" text={row.comments} />
-        <SectionTitle>
-          {row.sentDateTime ? 'Sent to CyberDrain' : 'Collected So Far'}
-        </SectionTitle>
-        {sent.isSuccess ? (
-          <CippCodeBlock
-            code={JSON.stringify(sent.data?.Results ?? {}, null, 2)}
-            language="json"
-          />
-        ) : (
-          <Skeleton variant="rounded" height={120} />
-        )}
-      </Stack>
-    </Stack>
-  )
-}
 
 const templateActions = [
   {
@@ -455,7 +279,12 @@ const Page = () => {
                 contentPadding: 0,
                 children: (row) => (
                   <CippManagedBaselineGuideTabs key={row.id} id={row.id}>
-                    <TemplateDetails row={row} />
+                    {({ openGuide }) => (
+                      <CippManagedBaselineDetails
+                        row={row}
+                        onOpenGuide={openGuide}
+                      />
+                    )}
                   </CippManagedBaselineGuideTabs>
                 ),
               }}
@@ -490,10 +319,15 @@ const Page = () => {
                       key={row.requestId}
                       requestId={row.requestId}
                     >
-                      <RequestDetails row={row} />
+                      {({ openGuide }) => (
+                        <CippManagedBaselineRequestDetails
+                          row={row}
+                          onOpenGuide={openGuide}
+                        />
+                      )}
                     </CippManagedBaselineGuideTabs>
                   ) : (
-                    <RequestDetails row={row} />
+                    <CippManagedBaselineRequestDetails row={row} />
                   ),
               }}
               offCanvasOnRowClick={true}

@@ -94,7 +94,7 @@
         }
       },
       {
-        "type": "textField",
+        "type": "password",
         "name": "Sherweb.SubscriptionKey",
         "label": "Subscription Key",
         "placeholder": "Enter your Sherweb Subscription Key",
@@ -264,7 +264,7 @@
         "label": "Enable Integration"
       },
       {
-        "type": "textField",
+        "type": "password",
         "name": "Gradient.VendorKey",
         "label": "Gradient Vendor API Key",
         "placeholder": "Enter your Gradient Vendor Key.",
@@ -1016,6 +1016,17 @@
       },
       {
         "type": "switch",
+        "name": "Hudu.CreateMissingLicenses",
+        "label": "Create missing licenses in Hudu",
+        "condition": {
+          "field": "Hudu.Enabled",
+          "compareType": "is",
+          "compareValue": true,
+          "action": "disable"
+        }
+      },
+      {
+        "type": "switch",
         "name": "Hudu.IncludeLAPS",
         "label": "Sync Windows LAPS passwords to Hudu",
         "helperText": "Individual tenants can be excluded from password data on the Tenant Mapping tab.",
@@ -1166,6 +1177,17 @@
         "label": "Connect to HUDU through CloudFlare Tunnel with the Service Account credentials.",
         "condition": {
           "field": "CFZTNA.Enabled",
+          "compareType": "is",
+          "compareValue": true
+        }
+      },
+      {
+        "type": "password",
+        "name": "CFZTNA.APIKey",
+        "label": "CloudFlare Tunnel Service Account Client Secret",
+        "helperText": "Enter the client secret when you turn this option on, or when you change the URL while it is on.",
+        "condition": {
+          "field": "Hudu.CFEnabled",
           "compareType": "is",
           "compareValue": true
         }
@@ -1344,6 +1366,17 @@
         "label": "Behind a CF-ZTNA Tunnel",
         "condition": {
           "field": "CFZTNA.Enabled",
+          "compareType": "is",
+          "compareValue": true
+        }
+      },
+      {
+        "type": "password",
+        "name": "CFZTNA.APIKey",
+        "label": "CloudFlare Tunnel Service Account Client Secret",
+        "helperText": "Enter the client secret when you turn this option on, or when you change the URL while it is on.",
+        "condition": {
+          "field": "PWPush.CFEnabled",
           "compareType": "is",
           "compareValue": true
         }

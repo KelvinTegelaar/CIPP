@@ -20,6 +20,7 @@ const Page = () => {
       data: { Identity: 'Name' },
       confirmText: 'Are you sure you want to create a template based on this retention policy?',
       hideBulk: true,
+      condition: (row) => row.Type !== 'AppRetention',
     },
     {
       label: 'Enable Policy',
@@ -29,6 +30,7 @@ const Page = () => {
       data: {
         State: '!enable',
         Identity: 'Name',
+        Type: 'Type',
       },
       confirmText: 'Are you sure you want to enable this retention policy?',
       condition: (row) => row.Enabled === false,
@@ -41,6 +43,7 @@ const Page = () => {
       data: {
         State: '!disable',
         Identity: 'Name',
+        Type: 'Type',
       },
       confirmText: 'Are you sure you want to disable this retention policy?',
       condition: (row) => row.Enabled === true,
@@ -52,6 +55,7 @@ const Page = () => {
       url: '/api/RemoveRetentionCompliancePolicy',
       data: {
         Identity: 'Name',
+        Type: 'Type',
       },
       confirmText: 'Are you sure you want to delete this retention policy?',
       color: 'danger',

@@ -24,7 +24,6 @@ export const CippBecEvidenceExportButton = ({
     <Tooltip title={tooltip}>
       <span>
         <Button
-          size="small"
           variant="outlined"
           color={lastError ? 'error' : 'primary'}
           startIcon={<CippIcons.Archive />}

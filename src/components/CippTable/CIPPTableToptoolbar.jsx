@@ -52,6 +52,7 @@ import { CippMobileTableControls } from './CippMobileTableControls'
 import { CippTableFilterSheet } from './CippTableFilterSheet'
 import { useSheetHandoff } from '../../hooks/use-sheet-handoff'
 import { getShowTenantNames, isTenantColumn } from '../../utils/tenant-display-names'
+import { isCippDateColumn } from '../../utils/get-cipp-formatting'
 import { applyColumnOrder } from './util-subTables'
 import {
   ModernSearchContainer,
@@ -147,6 +148,9 @@ export const CIPPTableToptoolbar = React.memo(
     const presetKey = (filter) => filter?.id ?? filter?.filterName
     const pageName = persistenceKey ?? (isInDialog ? '' : router.pathname.split('/').slice(1).join('/'))
     const showTenantNames = getShowTenantNames(settings, pageName)
+    const absoluteDates = Boolean(
+      settings?.absoluteDatePages?.[pageName] ?? settings?.absoluteDates
+    )
     const [columnSearch, setColumnSearch] = useState('')
     const [useCompactMode, setUseCompactMode] = useState(false)
     const toolbarRef = useRef(null)
@@ -1536,6 +1540,21 @@ export const CIPPTableToptoolbar = React.memo(
                 >
                   <Checkbox checked={showTenantNames} size="small" />
                   <ListItemText primary="Show tenant names instead of domains" />
+                </MenuItem>
+              )}
+              {pageName && usedColumns.some((column) => isCippDateColumn(column.id)) && (
+                <MenuItem
+                  onClick={() =>
+                    settings.handleUpdate({
+                      absoluteDatePages: {
+                        ...settings?.absoluteDatePages,
+                        [pageName]: !absoluteDates,
+                      },
+                    })
+                  }
+                >
+                  <Checkbox checked={absoluteDates} size="small" />
+                  <ListItemText primary="Show exact dates instead of relative dates" />
                 </MenuItem>
               )}
               <Divider />

@@ -131,6 +131,11 @@
     "description": "Who is eligible for membership or ownership of role-assignable groups through PIM for Groups, with the users inside eligible groups"
   },
   {
+    "type": "GDAPAccessAssignments",
+    "friendlyName": "GDAP Access Assignments",
+    "description": "For a partner tenant: the roles each of its security groups holds in customer tenants through active GDAP relationships, and in how many customers"
+  },
+  {
     "type": "RoleManagementPolicies",
     "friendlyName": "Role Management Policies",
     "description": "Role management policies"
@@ -189,6 +194,11 @@
     "type": "DelegatedGrantChanges",
     "friendlyName": "Delegated Grant Changes",
     "description": "Delegated permission grants added in the last 30 days and who added them, a user or an app (Entra ID P1)"
+  },
+  {
+    "type": "LicenseChanges",
+    "friendlyName": "Licence Changes",
+    "description": "Licences added to and removed from users in the last 30 days and who made the change, a user or an app (Entra ID P1)"
   },
   {
     "type": "OAuth2PermissionGrants",
@@ -304,6 +314,11 @@
     "type": "ExoSharingPolicy",
     "friendlyName": "Exchange Sharing Policy",
     "description": "Exchange Online sharing policies"
+  },
+  {
+    "type": "ExoOrganizationRelationship",
+    "friendlyName": "Exchange Organization Relationship",
+    "description": "Exchange Online organization relationships (cross-tenant free/busy and MailTips)"
   },
   {
     "type": "ExoAdminAuditLogConfig",

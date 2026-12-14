@@ -1,16 +1,29 @@
 import { Layout as DashboardLayout } from "../../../../layouts/index";
+import { TabbedLayout } from "../../../../layouts/TabbedLayout";
+import tabOptions from "./tabOptions.json";
 import { CippIcons } from "../../../../utils/icon-registry"
 import { CippTablePage } from "../../../../components/CippComponents/CippTablePage.jsx";
 import { CippAddTransportRuleDrawer } from "../../../../components/CippComponents/CippAddTransportRuleDrawer";
 import { CippTransportRuleDrawer } from "../../../../components/CippComponents/CippTransportRuleDrawer";
-import { useSettings } from "../../../../hooks/use-settings";
+import { useCippReportDB } from "../../../../components/CippComponents/CippReportDBControls";
 import { useRef } from "react";
 
 const Page = () => {
   const pageTitle = "Transport Rules";
   const cardButtonPermissions = ["Exchange.TransportRule.ReadWrite"];
   const tableRef = useRef();
-  const currentTenant = useSettings().currentTenant;
+
+  const reportDB = useCippReportDB({
+    apiUrl: "/api/ListTransportRules",
+    queryKey: "Transport Rules",
+    cacheName: "ExoTransportRules",
+    syncTitle: "Sync Transport Rules",
+    allowToggle: true,
+    defaultCached: false,
+    allowAllTenantSync: true,
+    serverPagination: true,
+    cacheColumns: [],
+  });
 
   const handleRuleSuccess = () => {
     // Refresh the table after successful create/edit
@@ -104,7 +117,7 @@ const Page = () => {
     "RuleErrorAction",
     "WhenChanged",
     "Comments",
-    "Tenant",
+    ...reportDB.cacheColumns,
   ];
 
   const filters = [
@@ -121,12 +134,14 @@ const Page = () => {
   ];
 
   return (
+    <>
     <CippTablePage
       ref={tableRef}
       title={pageTitle}
-      apiUrl="/api/ListTransportRules"
+      apiUrl={reportDB.resolvedApiUrl}
+      apiData={reportDB.resolvedApiData}
       apiDataKey="Results"
-      queryKey={`Transport Rules - ${currentTenant}`}
+      queryKey={reportDB.resolvedQueryKey}
       actions={actions}
       offCanvas={offCanvas}
       simpleColumns={simpleColumns}
@@ -142,9 +157,16 @@ const Page = () => {
           />
         </>
       }
+      dataSourceControls={reportDB.controls}
     />
+    {reportDB.syncDialog}
+    </>
   );
 };
 
-Page.getLayout = (page) => <DashboardLayout tenantGroupSupport={true} allTenantsSupport={true}>{page}</DashboardLayout>;
+Page.getLayout = (page) => (
+  <DashboardLayout tenantGroupSupport={true} allTenantsSupport={true}>
+    <TabbedLayout tabOptions={tabOptions}>{page}</TabbedLayout>
+  </DashboardLayout>
+);
 export default Page;

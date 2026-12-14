@@ -206,7 +206,7 @@ const Page = () => {
         />
       ),
       confirmText:
-        "Merge CyberDrain's baseline into [templateName]? Standards you both have are overwritten with CyberDrain's settings. Standards only you have stay as they are.",
+        "Merge CyberDrain's baseline into [templateName]? Standards you both have are overwritten with CyberDrain's settings and keep your remediation and alert switches. Standards only you have stay as they are.",
       multiPost: false,
       hideBulk: true,
       relatedQueryKeys: ['ListBaseline*', 'ListManagedBaseline*'],
