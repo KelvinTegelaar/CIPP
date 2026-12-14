@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> **This repository has moved.** CIPP is now developed in a single repository that holds both the frontend and the API: **[CyberDrain/CIPP](https://github.com/CyberDrain/CIPP)**.
+>
+> The frontend code from this repository lives in the [`frontend`](https://github.com/CyberDrain/CIPP/tree/main/frontend) folder there. This repository is no longer updated and its workflows have been removed. Please open issues and pull requests on [CyberDrain/CIPP](https://github.com/CyberDrain/CIPP).
+
 ![CyberDrain Light](github_assets/img/CIPP.png#gh-dark-mode-only)
 ![CyberDrain Dark](github_assets/img/CIPP-Light.png#gh-light-mode-only)
 
